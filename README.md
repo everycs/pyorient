@@ -1,9 +1,9 @@
 # pyorient
 
-**master**   
+**master**
 [![Build Status](https://travis-ci.org/mogui/pyorient.svg?branch=master)](https://travis-ci.org/mogui/pyorient) [![Coverage Status](https://coveralls.io/repos/mogui/pyorient/badge.svg?branch=master&service=github)](https://coveralls.io/github/mogui/pyorient?branch=master)
 
-**develop**   
+**develop**
 [![Build Status](https://travis-ci.org/mogui/pyorient.svg?branch=develop)](https://travis-ci.org/mogui/pyorient) [![Coverage Status](https://coveralls.io/repos/mogui/pyorient/badge.svg?branch=develop&service=github)](https://coveralls.io/github/mogui/pyorient?branch=develop)
 
 
@@ -36,7 +36,7 @@ Pyorient works with orientdb versions from 1.7 to 2.x.
 ## How to run tests
 
 - ensure you have `ant` and `nose` installed properly
-- bootstrap orient by running `./ci/start-ci.sh` from project directory   
+- bootstrap orient by running `./ci/start-ci.sh` from project directory
   *it will download latest orient and make some change on config and database for the tests*
 - run with `nosetests`
 
@@ -322,7 +322,7 @@ for food in animal_foods:
 - [ostico](https://github.com/ostico/)
 
 ## Thanks
-To **Jetbrains** tools support, coded with:    
+To **Jetbrains** tools support, coded with:
 [<img src="https://i.imgur.com/LcUZzzW.png" width="70"/>](https://www.jetbrains.com/)
 
 ## Copyright

@@ -1,43 +1,58 @@
 *.py[co]
+__pycache__/
 
 # Packages
 *.egg
-*.egg-info
-dist
-build
-eggs
-parts
-bin
-var
-sdist
-develop-eggs
+*.egg-info/
+dist/
+build/
+eggs/
+parts/
+sdist/
+develop-eggs/
 .installed.cfg
+
+# Virtual environments
+.venv/
+env/
 
 # Installer logs
 pip-log.txt
 
 # Unit test / coverage reports
 .coverage
-.tox
+.tox/
+.pytest_cache/
+htmlcov/
+cover/
 
-#Translations
+# Type checking
+.mypy_cache/
+
+# Linting
+.ruff_cache/
+
+# Translations
 *.mo
 
-#Mr Developer
+# Mr Developer
 .mr.developer.cfg
 
+# Editor / OS
 *.swp
 *.so
-build/*
-docs/build
 .DS_Store
 ._.DS_Store
+
+# IDE
+.idea/
+.vscode/
+
+# Project-specific
 single.py
 singletest.py
-wiki
+wiki/
 .builddev
-.idea
 /ci/environment
 *.zip
-cover
-env
+docs/build/

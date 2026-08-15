@@ -1,8 +1,8 @@
-__author__ = 'Ostico <ostico@gmail.com>'
+__author__ = "Ostico <ostico@gmail.com>"
 
-from .orient import OrientDB, OrientSocket
-from .exceptions import *
-from .otypes import *
 from .constants import *
+from .exceptions import *
+from .orient import OrientDB, OrientSocket
+from .otypes import *
 from .scripts import Scripts
 from .serializations import OrientSerialization

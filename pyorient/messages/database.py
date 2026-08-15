@@ -1,17 +1,38 @@
-# -*- coding: utf-8 -*-
-__author__ = 'Ostico <ostico@gmail.com>'
+__author__ = "Ostico <ostico@gmail.com>"
 
 from pyorient.exceptions import PyOrientBadMethodCallException
 
-from .base import BaseMessage
-from ..constants import DB_OPEN_OP, DB_TYPE_DOCUMENT, DB_COUNT_RECORDS_OP, FIELD_BYTE, FIELD_INT, \
-    FIELD_SHORT, FIELD_STRING, FIELD_STRINGS, FIELD_BYTES, FIELD_BOOLEAN, NAME, SUPPORTED_PROTOCOL, \
-    VERSION, DB_TYPES, DB_CLOSE_OP, DB_EXIST_OP, STORAGE_TYPE_PLOCAL, \
-    STORAGE_TYPE_LOCAL, DB_CREATE_OP, \
-    DB_DROP_OP, DB_RELOAD_OP, DB_SIZE_OP, DB_LIST_OP, STORAGE_TYPES, FIELD_LONG
+from ..constants import (
+    DB_CLOSE_OP,
+    DB_COUNT_RECORDS_OP,
+    DB_CREATE_OP,
+    DB_DROP_OP,
+    DB_EXIST_OP,
+    DB_LIST_OP,
+    DB_OPEN_OP,
+    DB_RELOAD_OP,
+    DB_SIZE_OP,
+    DB_TYPE_DOCUMENT,
+    DB_TYPES,
+    FIELD_BOOLEAN,
+    FIELD_BYTE,
+    FIELD_BYTES,
+    FIELD_INT,
+    FIELD_LONG,
+    FIELD_SHORT,
+    FIELD_STRING,
+    FIELD_STRINGS,
+    NAME,
+    STORAGE_TYPE_LOCAL,
+    STORAGE_TYPE_PLOCAL,
+    STORAGE_TYPES,
+    SUPPORTED_PROTOCOL,
+    VERSION,
+)
+from ..otypes import OrientCluster, OrientNode, OrientRecord, OrientVersion
 from ..utils import need_connected, need_db_opened
-from ..otypes import OrientRecord, OrientCluster, OrientVersion, OrientNode
-from ..serializations import OrientSerialization
+from .base import BaseMessage
+
 
 #
 # DB OPEN
@@ -24,7 +45,7 @@ from ..serializations import OrientSerialization
 # Request: (driver-name:string)(driver-version:string)
 #   (protocol-version:short)(client-id:string)(serialization-impl:string)
 #   (database-name:string)(database-type:string)(user-name:string)(user-password:string)
-# Response:(session-id:int)(num-of-clusters:short)[(cluster-name:string)
+# Response:(session-id:int)(num-of-clusters:short)[(cluster-name:string)
 #   (cluster-id:short)](cluster-config:bytes.md)(orientdb-release:string)
 #
 # client's driver-name as string. Example: "OrientDB Java client"
@@ -44,14 +65,14 @@ from ..serializations import OrientSerialization
 #
 class DbOpenMessage(BaseMessage):
     def __init__(self, _orient_socket):
-        super(DbOpenMessage, self).__init__(_orient_socket)
+        super().__init__(_orient_socket)
 
-        self._user = ''
-        self._pass = ''
-        self._client_id = ''
-        self._db_name = ''
+        self._user = ""
+        self._pass = ""
+        self._client_id = ""
+        self._db_name = ""
         self._db_type = DB_TYPE_DOCUMENT
-        self._append(( FIELD_BYTE, DB_OPEN_OP ))
+        self._append((FIELD_BYTE, DB_OPEN_OP))
         self._need_token = False
 
     def prepare(self, params=None):
@@ -63,33 +84,32 @@ class DbOpenMessage(BaseMessage):
                 self._pass = params[2]
                 self.set_db_type(params[3])
                 self._client_id = params[4]
-                
+
             except IndexError:
                 # Use default for non existent indexes
                 pass
 
-        self._append(( FIELD_STRINGS, [NAME, VERSION] ))
-        self._append(( FIELD_SHORT, SUPPORTED_PROTOCOL ))
-        self._append(( FIELD_STRING, self._client_id ))
-
+        self._append((FIELD_STRINGS, [NAME, VERSION]))
+        self._append((FIELD_SHORT, SUPPORTED_PROTOCOL))
+        self._append((FIELD_STRING, self._client_id))
 
         if self.get_protocol() > 21:
-            self._append(( FIELD_STRING, self._orientSocket.serialization_type ))
+            self._append((FIELD_STRING, self._orientSocket.serialization_type))
             if self.get_protocol() > 26:
-                self._append(( FIELD_BOOLEAN, self._request_token ))
+                self._append((FIELD_BOOLEAN, self._request_token))
                 if self.get_protocol() >= 36:
-                    self._append(( FIELD_BOOLEAN, True ))  # support-push
-                    self._append(( FIELD_BOOLEAN, True ))  # collect-stats
+                    self._append((FIELD_BOOLEAN, True))  # support-push
+                    self._append((FIELD_BOOLEAN, True))  # collect-stats
 
-        self._append(( FIELD_STRING, self._db_name ))
+        self._append((FIELD_STRING, self._db_name))
 
         if self.get_protocol() < 33:
-            self._append(( FIELD_STRING, self._db_type ))
+            self._append((FIELD_STRING, self._db_type))
 
-        self._append(( FIELD_STRING, self._user ))
-        self._append(( FIELD_STRING, self._pass ))
+        self._append((FIELD_STRING, self._user))
+        self._append((FIELD_STRING, self._pass))
 
-        return super(DbOpenMessage, self).prepare()
+        return super().prepare()
 
     def fetch_response(self):
         self._append(FIELD_INT)  # session_id
@@ -98,10 +118,10 @@ class DbOpenMessage(BaseMessage):
 
         self._append(FIELD_SHORT)  # cluster_num
 
-        result = super(DbOpenMessage, self).fetch_response()
+        result = super().fetch_response()
         if self.get_protocol() > 26:
             self._session_id, self._auth_token, cluster_num = result
-            if self._auth_token == b'':
+            if self._auth_token == b"":
                 self.set_session_token(False)
             self._update_socket_token()
         else:
@@ -119,19 +139,18 @@ class DbOpenMessage(BaseMessage):
                     self._decode_field(FIELD_STRING),
                     self._decode_field(FIELD_SHORT),
                     self._decode_field(FIELD_STRING),
-                    self._decode_field(FIELD_SHORT)
+                    self._decode_field(FIELD_SHORT),
                 )
             else:
                 cluster = OrientCluster(
-                    self._decode_field(FIELD_STRING),
-                    self._decode_field(FIELD_SHORT)
+                    self._decode_field(FIELD_STRING), self._decode_field(FIELD_SHORT)
                 )
             clusters.append(cluster)
 
         self._append(FIELD_STRING)  # orient node list | string ""
         self._append(FIELD_STRING)  # Orient release
 
-        nodes_config, release = super(DbOpenMessage, self).fetch_response(True)
+        nodes_config, release = super().fetch_response(True)
 
         # parsing server release version
         info = OrientVersion(release)
@@ -142,7 +161,7 @@ class DbOpenMessage(BaseMessage):
         if len(nodes_config) > 0:
             _, decoded = self.get_serializer().decode(nodes_config)
             self._node_list = []
-            for node_dict in decoded['members']:
+            for node_dict in decoded["members"]:
                 self._node_list.append(OrientNode(node_dict))
 
         # set database opened
@@ -163,9 +182,7 @@ class DbOpenMessage(BaseMessage):
             # user choice storage if present
             self._db_type = db_type
         else:
-            raise PyOrientBadMethodCallException(
-                db_type + ' is not a valid database type', []
-            )
+            raise PyOrientBadMethodCallException(db_type + " is not a valid database type", [])
         return self
 
     def set_client_id(self, _cid):
@@ -188,23 +205,23 @@ class DbOpenMessage(BaseMessage):
 # instance. No return is expected. The socket is also closed.
 #
 # Request: empty
-# Response: no response, the socket is just closed at server side
+# Response: no response, the socket is just closed at server side
 #
 class DbCloseMessage(BaseMessage):
     def __init__(self, _orient_socket):
-        super(DbCloseMessage, self).__init__(_orient_socket)
+        super().__init__(_orient_socket)
 
         # order matters
-        self._append(( FIELD_BYTE, DB_CLOSE_OP ))
+        self._append((FIELD_BYTE, DB_CLOSE_OP))
 
     @need_connected
     def prepare(self, params=None):
-        return super(DbCloseMessage, self).prepare()
+        return super().prepare()
 
     def fetch_response(self):
         # set database closed
         self._orientSocket.db_opened = None
-        super(DbCloseMessage, self).close()
+        super().close()
         return 0
 
 
@@ -217,15 +234,15 @@ class DbCloseMessage(BaseMessage):
 # Response: (result:byte)
 #
 # server-storage-type can be one of the supported types:
-# plocal as a persistent database
-# memory, as a volatile database
+# plocal as a persistent database
+# memory, as a volatile database
 #
 class DbExistsMessage(BaseMessage):
     def __init__(self, _orient_socket):
-        super(DbExistsMessage, self).__init__(_orient_socket)
+        super().__init__(_orient_socket)
 
-        self._db_name = ''
-        self._storage_type = ''
+        self._db_name = ""
+        self._storage_type = ""
 
         if self.get_protocol() > 16:  # 1.5-SNAPSHOT
             self._storage_type = STORAGE_TYPE_PLOCAL
@@ -233,7 +250,7 @@ class DbExistsMessage(BaseMessage):
             self._storage_type = STORAGE_TYPE_LOCAL
 
         # order matters
-        self._append(( FIELD_BYTE, DB_EXIST_OP ))
+        self._append((FIELD_BYTE, DB_EXIST_OP))
 
     @need_connected
     def prepare(self, params=None):
@@ -249,18 +266,18 @@ class DbExistsMessage(BaseMessage):
                 pass
 
         if self.get_protocol() >= 6:
-            self._append(( FIELD_STRING, self._db_name ))  # db_name
+            self._append((FIELD_STRING, self._db_name))  # db_name
 
         if self.get_protocol() >= 16:
             # > 16 1.5-snapshot
             # custom choice server_storage_type
-            self._append(( FIELD_STRING, self._storage_type ))
+            self._append((FIELD_STRING, self._storage_type))
 
-        return super(DbExistsMessage, self).prepare()
+        return super().prepare()
 
     def fetch_response(self):
         self._append(FIELD_BOOLEAN)
-        return super(DbExistsMessage, self).fetch_response()[0]
+        return super().fetch_response()[0]
 
     def set_db_name(self, db_name):
         self._db_name = db_name
@@ -271,9 +288,7 @@ class DbExistsMessage(BaseMessage):
             # user choice storage if present
             self._storage_type = storage_type
         else:
-            raise PyOrientBadMethodCallException(
-                storage_type + ' is not a valid storage type', []
-            )
+            raise PyOrientBadMethodCallException(storage_type + " is not a valid storage type", [])
         return self
 
 
@@ -293,11 +308,11 @@ class DbExistsMessage(BaseMessage):
 #
 class DbCreateMessage(BaseMessage):
     def __init__(self, _orient_socket):
-        super(DbCreateMessage, self).__init__(_orient_socket)
+        super().__init__(_orient_socket)
 
-        self._db_name = ''
+        self._db_name = ""
         self._db_type = DB_TYPE_DOCUMENT
-        self._storage_type = ''
+        self._storage_type = ""
         self._backup_path = -1
 
         if self.get_protocol() > 16:  # 1.5-SNAPSHOT
@@ -306,7 +321,7 @@ class DbCreateMessage(BaseMessage):
             self._storage_type = STORAGE_TYPE_LOCAL
 
         # order matters
-        self._append(( FIELD_BYTE, DB_CREATE_OP ))
+        self._append((FIELD_BYTE, DB_CREATE_OP))
 
     @need_connected
     def prepare(self, params=None):
@@ -320,21 +335,19 @@ class DbCreateMessage(BaseMessage):
             except IndexError:
                 pass
 
-        self._append(
-            (FIELD_STRINGS, [self._db_name, self._db_type, self._storage_type ])
-        )
+        self._append((FIELD_STRINGS, [self._db_name, self._db_type, self._storage_type]))
 
         if self.get_protocol() > 35:
-            if isinstance( self._backup_path, int ):
+            if isinstance(self._backup_path, int):
                 field_type = FIELD_INT
             else:
                 field_type = FIELD_STRING
-            self._append( ( field_type, self._backup_path ) )
+            self._append((field_type, self._backup_path))
 
-        return super(DbCreateMessage, self).prepare()
+        return super().prepare()
 
     def fetch_response(self):
-        super(DbCreateMessage, self).fetch_response()
+        super().fetch_response()
         # set database opened
         self._orientSocket.db_opened = self._db_name
         return
@@ -352,9 +365,7 @@ class DbCreateMessage(BaseMessage):
             # user choice storage if present
             self._db_type = db_type
         else:
-            raise PyOrientBadMethodCallException(
-                db_type + ' is not a valid database type', []
-            )
+            raise PyOrientBadMethodCallException(db_type + " is not a valid database type", [])
         return self
 
     def set_storage_type(self, storage_type):
@@ -362,9 +373,7 @@ class DbCreateMessage(BaseMessage):
             # user choice storage if present
             self._storage_type = storage_type
         else:
-            raise PyOrientBadMethodCallException(
-                storage_type + ' is not a valid storage type', []
-            )
+            raise PyOrientBadMethodCallException(storage_type + " is not a valid storage type", [])
         return self
 
 
@@ -376,7 +385,7 @@ class DbCreateMessage(BaseMessage):
 # a OStorageException if the database doesn't exists.
 #
 # Request: (database-name:string)(server-storage-type:string - since 1.5-snapshot)
-# Response: empty
+# Response: empty
 #
 # - server-storage-type can be one of the supported types:
 # - plocal as a persistent database
@@ -384,11 +393,10 @@ class DbCreateMessage(BaseMessage):
 #
 class DbDropMessage(BaseMessage):
     def __init__(self, _orient_socket):
-        super(DbDropMessage, self). \
-            __init__(_orient_socket)
+        super().__init__(_orient_socket)
 
-        self._db_name = ''
-        self._storage_type = ''
+        self._db_name = ""
+        self._storage_type = ""
 
         if self.get_protocol() > 16:  # 1.5-SNAPSHOT
             self._storage_type = STORAGE_TYPE_PLOCAL
@@ -396,7 +404,7 @@ class DbDropMessage(BaseMessage):
             self._storage_type = STORAGE_TYPE_LOCAL
 
         # order matters
-        self._append(( FIELD_BYTE, DB_DROP_OP ))
+        self._append((FIELD_BYTE, DB_DROP_OP))
 
     @need_connected
     def prepare(self, params=None):
@@ -409,16 +417,16 @@ class DbDropMessage(BaseMessage):
                 # Use default for non existent indexes
                 pass
 
-        self._append(( FIELD_STRING, self._db_name ))  # db_name
+        self._append((FIELD_STRING, self._db_name))  # db_name
 
         if self.get_protocol() >= 16:  # > 16 1.5-snapshot
             # custom choice server_storage_type
-            self._append(( FIELD_STRING, self._storage_type ))
+            self._append((FIELD_STRING, self._storage_type))
 
-        return super(DbDropMessage, self).prepare()
+        return super().prepare()
 
     def fetch_response(self):
-        return super(DbDropMessage, self).fetch_response()
+        return super().fetch_response()
 
     def set_db_name(self, db_name):
         self._db_name = db_name
@@ -429,9 +437,7 @@ class DbDropMessage(BaseMessage):
             # user choice storage if present
             self._storage_type = storage_type
         else:
-            raise PyOrientBadMethodCallException(
-                storage_type + ' is not a valid storage type', []
-            )
+            raise PyOrientBadMethodCallException(storage_type + " is not a valid storage type", [])
         return self
 
 
@@ -446,47 +452,47 @@ class DbDropMessage(BaseMessage):
 #
 class DbCountRecordsMessage(BaseMessage):
     def __init__(self, _orient_socket):
-        super(DbCountRecordsMessage, self).__init__(_orient_socket)
+        super().__init__(_orient_socket)
 
-        self._user = ''
-        self._pass = ''
+        self._user = ""
+        self._pass = ""
 
         # order matters
-        self._append(( FIELD_BYTE, DB_COUNT_RECORDS_OP ))
+        self._append((FIELD_BYTE, DB_COUNT_RECORDS_OP))
 
     @need_db_opened
     def prepare(self, params=None):
-        return super(DbCountRecordsMessage, self).prepare()
+        return super().prepare()
 
     def fetch_response(self):
         self._append(FIELD_LONG)
-        return super(DbCountRecordsMessage, self).fetch_response()[0]
+        return super().fetch_response()[0]
 
 
 #
 # DB RELOAD
 #
 # Reloads database information. Available since 1.0rc4.
-# 
-# Request: empty
-# Response:(num-of-clusters:short)[(cluster-name:string)(cluster-id:short)]
+#
+# Request: empty
+# Response:(num-of-clusters:short)[(cluster-name:string)(cluster-id:short)]
 #
 class DbReloadMessage(BaseMessage):
     def __init__(self, _orient_socket):
-        super(DbReloadMessage, self).__init__(_orient_socket)
+        super().__init__(_orient_socket)
 
         # order matters
-        self._append(( FIELD_BYTE, DB_RELOAD_OP ))
+        self._append((FIELD_BYTE, DB_RELOAD_OP))
 
     @need_connected
     def prepare(self, params=None):
-        return super(DbReloadMessage, self).prepare()
+        return super().prepare()
 
     def fetch_response(self):
 
         self._append(FIELD_SHORT)  # cluster_num
 
-        cluster_num = super(DbReloadMessage, self).fetch_response()[0]
+        cluster_num = super().fetch_response()[0]
 
         clusters = []
 
@@ -497,12 +503,11 @@ class DbReloadMessage(BaseMessage):
                     self._decode_field(FIELD_STRING),
                     self._decode_field(FIELD_SHORT),
                     self._decode_field(FIELD_STRING),
-                    self._decode_field(FIELD_SHORT)
+                    self._decode_field(FIELD_SHORT),
                 )
             else:
                 cluster = OrientCluster(
-                    self._decode_field(FIELD_STRING),
-                    self._decode_field(FIELD_SHORT)
+                    self._decode_field(FIELD_STRING), self._decode_field(FIELD_SHORT)
                 )
             clusters.append(cluster)
 
@@ -519,18 +524,18 @@ class DbReloadMessage(BaseMessage):
 #
 class DbSizeMessage(BaseMessage):
     def __init__(self, _orient_socket):
-        super(DbSizeMessage, self).__init__(_orient_socket)
+        super().__init__(_orient_socket)
 
         # order matters
-        self._append(( FIELD_BYTE, DB_SIZE_OP ))
+        self._append((FIELD_BYTE, DB_SIZE_OP))
 
     @need_db_opened
     def prepare(self, params=None):
-        return super(DbSizeMessage, self).prepare()
+        return super().prepare()
 
     def fetch_response(self):
         self._append(FIELD_LONG)
-        return super(DbSizeMessage, self).fetch_response()[0]
+        return super().fetch_response()[0]
 
 
 #
@@ -543,18 +548,18 @@ class DbSizeMessage(BaseMessage):
 #
 class DbListMessage(BaseMessage):
     def __init__(self, _orient_socket):
-        super(DbListMessage, self).__init__(_orient_socket)
+        super().__init__(_orient_socket)
 
         # order matters
-        self._append(( FIELD_BYTE, DB_LIST_OP ))
+        self._append((FIELD_BYTE, DB_LIST_OP))
 
     @need_connected
     def prepare(self, params=None):
-        return super(DbListMessage, self).prepare()
+        return super().prepare()
 
     def fetch_response(self):
         self._append(FIELD_BYTES)
-        __record = super(DbListMessage, self).fetch_response()[0]
+        __record = super().fetch_response()[0]
         # bug in orientdb csv serialization in snapshot 2.0,
         # strip trailing spaces
         _, data = self.get_serializer().decode(__record.rstrip())

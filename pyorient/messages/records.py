@@ -1,16 +1,24 @@
-# -*- coding: utf-8 -*-
-__author__ = 'Ostico <ostico@gmail.com>'
+__author__ = "Ostico <ostico@gmail.com>"
 
-from .base import BaseMessage
-from ..exceptions import PyOrientBadMethodCallException, \
-    PyOrientConnectionException
+from ..constants import (
+    FIELD_BOOLEAN,
+    FIELD_BYTE,
+    FIELD_BYTES,
+    FIELD_INT,
+    FIELD_LONG,
+    FIELD_SHORT,
+    FIELD_STRING,
+    RECORD_CREATE_OP,
+    RECORD_DELETE_OP,
+    RECORD_LOAD_OP,
+    RECORD_TYPE_DOCUMENT,
+    RECORD_TYPES,
+    RECORD_UPDATE_OP,
+)
+from ..exceptions import PyOrientBadMethodCallException, PyOrientConnectionException
 from ..otypes import OrientRecord
-from ..constants import FIELD_BOOLEAN, FIELD_BYTE, FIELD_BYTES, \
-    FIELD_INT, FIELD_LONG, FIELD_SHORT, FIELD_STRING, RECORD_CREATE_OP, \
-    RECORD_DELETE_OP, RECORD_LOAD_OP, RECORD_TYPE_DOCUMENT, RECORD_UPDATE_OP, \
-    RECORD_TYPES
-from ..utils import need_db_opened, parse_cluster_id, \
-    parse_cluster_position
+from ..utils import need_db_opened, parse_cluster_id, parse_cluster_position
+from .base import BaseMessage
 
 
 #
@@ -41,49 +49,48 @@ from ..utils import need_db_opened, parse_cluster_id, \
 # Take a look at the main page for more details.
 #
 class RecordCreateMessage(BaseMessage):
-
-    def __init__(self, _orient_socket ):
-        super( RecordCreateMessage, self ).__init__(_orient_socket)
+    def __init__(self, _orient_socket):
+        super().__init__(_orient_socket)
 
         self._data_segment_id = -1  # default
-        self._cluster_id = b'0'
+        self._cluster_id = b"0"
         self._record_content = OrientRecord
         self._record_type = RECORD_TYPE_DOCUMENT
         self._mode_async = 0  # means synchronous mode
 
         # order matters
-        self._append( ( FIELD_BYTE, RECORD_CREATE_OP ) )
+        self._append((FIELD_BYTE, RECORD_CREATE_OP))
 
     @need_db_opened
     def prepare(self, params=None):
 
         try:
             # mandatory if not passed by method
-            self.set_cluster_id( params[0] )
+            self.set_cluster_id(params[0])
 
             # mandatory if not passed by method
             self._record_content = params[1]
 
-            self.set_record_type( params[2] )  # optional
+            self.set_record_type(params[2])  # optional
 
         except IndexError:
             # Use default for non existent indexes
             pass
 
         record = self._record_content
-        if not isinstance( record, OrientRecord ):
-            record = self._record_content = OrientRecord( record )
+        if not isinstance(record, OrientRecord):
+            record = self._record_content = OrientRecord(record)
 
         o_record_enc = self.get_serializer().encode(record)
         if self.get_protocol() < 24:
-            self._append( ( FIELD_INT, int(self._data_segment_id) ) )
+            self._append((FIELD_INT, int(self._data_segment_id)))
 
-        self._append( ( FIELD_SHORT, int(self._cluster_id) ) )
-        self._append( ( FIELD_STRING, o_record_enc ) )
-        self._append( ( FIELD_BYTE, self._record_type ) )
-        self._append( ( FIELD_BOOLEAN, self._mode_async ) )
+        self._append((FIELD_SHORT, int(self._cluster_id)))
+        self._append((FIELD_STRING, o_record_enc))
+        self._append((FIELD_BYTE, self._record_type))
+        self._append((FIELD_BOOLEAN, self._mode_async))
 
-        return super( RecordCreateMessage, self ).prepare()
+        return super().prepare()
 
     def fetch_response(self):
 
@@ -92,11 +99,11 @@ class RecordCreateMessage(BaseMessage):
             return self
 
         if self.get_protocol() > 25:
-            self._append( FIELD_SHORT )  # cluster-id
+            self._append(FIELD_SHORT)  # cluster-id
 
-        self._append( FIELD_LONG )  # cluster-position
-        self._append( FIELD_INT )  # record-version
-        result = super( RecordCreateMessage, self ).fetch_response()
+        self._append(FIELD_LONG)  # cluster-position
+        self._append(FIELD_INT)  # record-version
+        result = super().fetch_response()
 
         # There are some strange behaviours with protocols between 19 and 23
         # the INT ( count-of-collection-changes ) in documentation
@@ -109,23 +116,22 @@ class RecordCreateMessage(BaseMessage):
         _changes = []
         if self.get_protocol() > 21:
             try:
-                chng = self._decode_field( FIELD_INT )
+                chng = self._decode_field(FIELD_INT)
                 """ count-of-collection-changes """
-            except ( PyOrientConnectionException, TypeError ):
+            except (PyOrientConnectionException, TypeError):
                 pass
 
             try:
                 if chng > 0 and self.get_protocol() > 23:
-
-                    for x in range( 0, chng ):
+                    for x in range(0, chng):
                         change = [
-                            self._decode_field( FIELD_LONG ),  # (uuid-most-sig-bits:long)
-                            self._decode_field( FIELD_LONG ),  # (uuid-least-sig-bits:long)
-                            self._decode_field( FIELD_LONG ),  # (updated-file-id:long)
-                            self._decode_field( FIELD_LONG ),  # (updated-page-index:long)
-                            self._decode_field( FIELD_INT )    # (updated-page-offset:int)
+                            self._decode_field(FIELD_LONG),  # (uuid-most-sig-bits:long)
+                            self._decode_field(FIELD_LONG),  # (uuid-least-sig-bits:long)
+                            self._decode_field(FIELD_LONG),  # (updated-file-id:long)
+                            self._decode_field(FIELD_LONG),  # (updated-page-index:long)
+                            self._decode_field(FIELD_INT),  # (updated-page-offset:int)
                         ]
-                        _changes.append( change )
+                        _changes.append(change)
 
             except IndexError:
                 # Should not happen because of protocol check
@@ -138,10 +144,7 @@ class RecordCreateMessage(BaseMessage):
             rid = "#" + self._cluster_id + ":" + str(result[0])
             version = result[1]
 
-        self._record_content.update(
-            __version=version,
-            __rid=rid
-        )
+        self._record_content.update(__version=version, __rid=rid)
 
         return self._record_content  # [ self._record_content, _changes ]
 
@@ -157,14 +160,12 @@ class RecordCreateMessage(BaseMessage):
         self._record_content = record
         return self
 
-    def set_record_type(self, record_type ):
+    def set_record_type(self, record_type):
         if record_type in RECORD_TYPES:
             # user choice storage if present
             self._record_type = record_type
         else:
-            raise PyOrientBadMethodCallException(
-                record_type + ' is not a valid record type', []
-            )
+            raise PyOrientBadMethodCallException(record_type + " is not a valid record type", [])
         return self
 
     def set_mode_async(self):
@@ -190,12 +191,11 @@ class RecordCreateMessage(BaseMessage):
 # If the record didn't exist 0 is returned.
 #
 class RecordDeleteMessage(BaseMessage):
+    def __init__(self, _orient_socket):
+        super().__init__(_orient_socket)
 
-    def __init__(self, _orient_socket ):
-        super( RecordDeleteMessage, self ).__init__(_orient_socket)
-
-        self._cluster_id = b'0'
-        self._cluster_position = b'0'
+        self._cluster_id = b"0"
+        self._cluster_position = b"0"
         self._record_version = -1
         self._mode_async = 0  # means synchronous mode
 
@@ -203,30 +203,30 @@ class RecordDeleteMessage(BaseMessage):
         self._record_type = RECORD_TYPE_DOCUMENT
 
         # order matters
-        self._append( ( FIELD_BYTE, RECORD_DELETE_OP ) )
+        self._append((FIELD_BYTE, RECORD_DELETE_OP))
 
     @need_db_opened
     def prepare(self, params=None):
 
         try:
             # mandatory if not passed by method
-            self.set_cluster_id( params[0] )
+            self.set_cluster_id(params[0])
 
             # mandatory if not passed by method
-            self.set_cluster_position( params[1] )
+            self.set_cluster_position(params[1])
 
-            self._record_version = params[2]   # optional
+            self._record_version = params[2]  # optional
             self._mode_async = params[3]  # optional
         except IndexError:
             # Use default for non existent indexes
             pass
 
-        self._append( ( FIELD_SHORT, int(self._cluster_id) ) )
-        self._append( ( FIELD_LONG, int(self._cluster_position) ) )
-        self._append( ( FIELD_INT, int(self._record_version) ) )
-        self._append( ( FIELD_BOOLEAN, self._mode_async ) )
+        self._append((FIELD_SHORT, int(self._cluster_id)))
+        self._append((FIELD_LONG, int(self._cluster_position)))
+        self._append((FIELD_INT, int(self._record_version)))
+        self._append((FIELD_BOOLEAN, self._mode_async))
 
-        return super( RecordDeleteMessage, self ).prepare()
+        return super().prepare()
 
     def fetch_response(self):
 
@@ -234,8 +234,8 @@ class RecordDeleteMessage(BaseMessage):
         if self._orientSocket.in_transaction is True:
             return self
 
-        self._append( FIELD_BOOLEAN )  # payload-status
-        return super( RecordDeleteMessage, self ).fetch_response()[0]
+        self._append(FIELD_BOOLEAN)  # payload-status
+        return super().fetch_response()[0]
 
     def set_record_version(self, _record_version):
         self._record_version = _record_version
@@ -268,6 +268,7 @@ class RecordDeleteMessage(BaseMessage):
 # Response: [(payload-status:byte)[(record-content:bytes)
 #   (record-version:int)(record-type:byte)]*]+
 
+
 #
 # fetch-plan, the fetch plan to use or an empty string
 # ignore-cache, tells if the cache must be ignored: 1 = ignore the cache,
@@ -289,16 +290,15 @@ class RecordDeleteMessage(BaseMessage):
 # 'd': document
 #
 class RecordLoadMessage(BaseMessage):
+    def __init__(self, _orient_socket):
+        super().__init__(_orient_socket)
 
-    def __init__(self, _orient_socket ):
-        super( RecordLoadMessage, self ).__init__(_orient_socket)
-
-        self._record_id = ''
-        self._fetch_plan = '*:0'
+        self._record_id = ""
+        self._fetch_plan = "*:0"
         self.cached_records = []
 
         # order matters
-        self._append( ( FIELD_BYTE, RECORD_LOAD_OP ) )
+        self._append((FIELD_BYTE, RECORD_LOAD_OP))
 
     @need_db_opened
     def prepare(self, params=None):
@@ -309,48 +309,46 @@ class RecordLoadMessage(BaseMessage):
 
             # callback function use to operate
             # over the async fetched records
-            self.set_callback( params[2] )
+            self.set_callback(params[2])
         except IndexError:
             # Use default for non existent indexes
             pass
 
         try:
-            _cluster = parse_cluster_id( self._record_id )
-            _position = parse_cluster_position( self._record_id )
+            _cluster = parse_cluster_id(self._record_id)
+            _position = parse_cluster_position(self._record_id)
         except ValueError:
-            raise PyOrientBadMethodCallException( "Not valid Rid to load: "
-                                                  + self._record_id, [] )
+            raise PyOrientBadMethodCallException("Not valid Rid to load: " + self._record_id, [])
 
-        self._append( ( FIELD_SHORT, int(_cluster) ) )
-        self._append( ( FIELD_LONG, int(_position) ) )
-        self._append( ( FIELD_STRING, self._fetch_plan ) )
-        self._append( ( FIELD_BYTE, "0" ) )
-        self._append( ( FIELD_BYTE, "0" ) )
+        self._append((FIELD_SHORT, int(_cluster)))
+        self._append((FIELD_LONG, int(_position)))
+        self._append((FIELD_STRING, self._fetch_plan))
+        self._append((FIELD_BYTE, "0"))
+        self._append((FIELD_BYTE, "0"))
 
-        return super( RecordLoadMessage, self ).prepare()
+        return super().prepare()
 
     def fetch_response(self):
-        self._append( FIELD_BYTE )
-        _status = super( RecordLoadMessage, self ).fetch_response()[0]
+        self._append(FIELD_BYTE)
+        _status = super().fetch_response()[0]
 
         _record = OrientRecord()
         if _status != 0:
-
             if self.get_protocol() > 27:
-                self._append( FIELD_BYTE )   # record type
-                self._append( FIELD_INT )    # record version
-                self._append( FIELD_BYTES )  # record content
+                self._append(FIELD_BYTE)  # record type
+                self._append(FIELD_INT)  # record version
+                self._append(FIELD_BYTES)  # record content
                 rec_position = 2
             else:
-                self._append( FIELD_BYTES )  # record content
-                self._append( FIELD_INT )    # record version
-                self._append( FIELD_BYTE )   # record type
+                self._append(FIELD_BYTES)  # record content
+                self._append(FIELD_INT)  # record version
+                self._append(FIELD_BYTE)  # record type
                 rec_position = 0
 
-            __record = super( RecordLoadMessage, self ).fetch_response(True)
+            __record = super().fetch_response(True)
             # bug in orientdb csv serialization in snapshot 2.0,
             # strip trailing spaces
-            class_name, data = self.get_serializer().decode(__record[ rec_position ].rstrip() )
+            class_name, data = self.get_serializer().decode(__record[rec_position].rstrip())
             self._read_async_records()  # get cache
 
             _record = OrientRecord(
@@ -358,7 +356,7 @@ class RecordLoadMessage(BaseMessage):
                     __o_storage=data,
                     __o_class=class_name,
                     __version=__record[1],
-                    __rid=self._record_id
+                    __rid=self._record_id,
                 )
             )
 
@@ -373,11 +371,10 @@ class RecordLoadMessage(BaseMessage):
         return self
 
     def set_callback(self, func):
-        if hasattr(func, '__call__'):
+        if callable(func):
             self._callback = func
         else:
-            raise PyOrientBadMethodCallException( func + " is not a callable "
-                                                         "function", [])
+            raise PyOrientBadMethodCallException(func + " is not a callable function", [])
         return self
 
 
@@ -418,14 +415,13 @@ class RecordLoadMessage(BaseMessage):
 # Take a look at the main page for more details.
 #
 class RecordUpdateMessage(BaseMessage):
-
-    def __init__(self, _orient_socket ):
-        super( RecordUpdateMessage, self ).__init__(_orient_socket)
+    def __init__(self, _orient_socket):
+        super().__init__(_orient_socket)
 
         self._data_segment_id = -1  # default
-        self._cluster_id = b'0'
+        self._cluster_id = b"0"
         self._cluster_position = 0
-        self._record_content = ''
+        self._record_content = ""
 
         # True:  content of record has been changed
         #        and content should be updated in storage
@@ -446,24 +442,24 @@ class RecordUpdateMessage(BaseMessage):
         self._mode_async = 0  # means synchronous mode
 
         # order matters
-        self._append( ( FIELD_BYTE, RECORD_UPDATE_OP ) )
+        self._append((FIELD_BYTE, RECORD_UPDATE_OP))
 
     @need_db_opened
     def prepare(self, params=None):
 
         try:
             # mandatory if not passed by method
-            self.set_cluster_id( params[0] )
+            self.set_cluster_id(params[0])
 
             # mandatory if not passed by method
-            self.set_cluster_position( params[1] )
+            self.set_cluster_position(params[1])
 
             # mandatory if not passed by method
             self._record_content = params[2]
 
             self._record_version = params[3]  # Optional|Needed for transaction
 
-            self.set_record_type( params[4] )  # optional
+            self.set_record_type(params[4])  # optional
 
             self._record_version_policy = params[5]  # optional
             self._mode_async = params[6]  # optional
@@ -475,22 +471,22 @@ class RecordUpdateMessage(BaseMessage):
             pass
 
         record = self._record_content
-        if not isinstance( record, OrientRecord ):
-            record = self._record_content = OrientRecord( record )
+        if not isinstance(record, OrientRecord):
+            record = self._record_content = OrientRecord(record)
 
         o_record_enc = self.get_serializer().encode(record)
-        self._append( ( FIELD_SHORT, int(self._cluster_id) ) )
-        self._append( ( FIELD_LONG, int(self._cluster_position) ) )
+        self._append((FIELD_SHORT, int(self._cluster_id)))
+        self._append((FIELD_LONG, int(self._cluster_position)))
 
         if self.get_protocol() >= 23:
-            self._append( ( FIELD_BOOLEAN, self._update_content ) )
+            self._append((FIELD_BOOLEAN, self._update_content))
 
-        self._append( ( FIELD_STRING, o_record_enc ) )
-        self._append( ( FIELD_INT, int(self._record_version_policy) ) )
-        self._append( ( FIELD_BYTE, self._record_type ) )
-        self._append( ( FIELD_BOOLEAN, self._mode_async ) )
+        self._append((FIELD_STRING, o_record_enc))
+        self._append((FIELD_INT, int(self._record_version_policy)))
+        self._append((FIELD_BYTE, self._record_type))
+        self._append((FIELD_BOOLEAN, self._mode_async))
 
-        return super( RecordUpdateMessage, self ).prepare()
+        return super().prepare()
 
     def fetch_response(self):
 
@@ -498,8 +494,8 @@ class RecordUpdateMessage(BaseMessage):
         if self._orientSocket.in_transaction is True:
             return self
 
-        self._append( FIELD_INT )  # record-version
-        result = super( RecordUpdateMessage, self ).fetch_response()
+        self._append(FIELD_INT)  # record-version
+        result = super().fetch_response()
 
         # There are some strange behaviours with protocols between 19 and 23
         # the INT ( count-of-collection-changes ) in documentation
@@ -512,33 +508,30 @@ class RecordUpdateMessage(BaseMessage):
         _changes = []
         if self.get_protocol() > 21:
             try:
-                chng = self._decode_field( FIELD_INT )
+                chng = self._decode_field(FIELD_INT)
                 """ count-of-collection-changes """
-            except ( PyOrientConnectionException, TypeError ):
+            except (PyOrientConnectionException, TypeError):
                 pass
 
             try:
                 if chng > 0 and self.get_protocol() > 23:
-
-                    for x in range( 0, chng ):
+                    for x in range(0, chng):
                         change = [
-                            self._decode_field( FIELD_LONG ),  # (uuid-most-sig-bits:long)
-                            self._decode_field( FIELD_LONG ),  # (uuid-least-sig-bits:long)
-                            self._decode_field( FIELD_LONG ),  # (updated-file-id:long)
-                            self._decode_field( FIELD_LONG ),  # (updated-page-index:long)
-                            self._decode_field( FIELD_INT )    # (updated-page-offset:int)
+                            self._decode_field(FIELD_LONG),  # (uuid-most-sig-bits:long)
+                            self._decode_field(FIELD_LONG),  # (uuid-least-sig-bits:long)
+                            self._decode_field(FIELD_LONG),  # (updated-file-id:long)
+                            self._decode_field(FIELD_LONG),  # (updated-page-index:long)
+                            self._decode_field(FIELD_INT),  # (updated-page-offset:int)
                         ]
-                        _changes.append( change )
+                        _changes.append(change)
 
             except IndexError:
                 # append an empty field
                 result.append(None)
 
-        self._record_content.update(
-            __version=result[0]
-        )
+        self._record_content.update(__version=result[0])
 
-        return [ self._record_content, chng, _changes ]
+        return [self._record_content, chng, _changes]
 
     def set_data_segment_id(self, data_segment_id):
         self._data_segment_id = data_segment_id
@@ -556,14 +549,12 @@ class RecordUpdateMessage(BaseMessage):
         self._record_content = record
         return self
 
-    def set_record_type(self, record_type ):
+    def set_record_type(self, record_type):
         if record_type in RECORD_TYPES:
             # user choice storage if present
             self._record_type = record_type
         else:
-            raise PyOrientBadMethodCallException(
-                record_type + ' is not a valid record type', []
-            )
+            raise PyOrientBadMethodCallException(record_type + " is not a valid record type", [])
         return self
 
     def set_mode_async(self):

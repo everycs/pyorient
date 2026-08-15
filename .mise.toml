@@ -1,0 +1,59 @@
+# mise tool versions + tasks
+# https://mise.jdx.dev/
+
+[tools]
+python = "3.11.14"
+uv = "0.12.1"
+pre-commit = "4.6.1"
+
+[settings]
+python.uv_venv_auto = "create|source"
+
+[env]
+PYTHONUNBUFFERED = "1"
+PYTHONDONTWRITEBYTECODE = "1"
+
+# ---------- Setup ----------
+
+[tasks.install]
+alias = "i"
+description = "Install python deps via uv"
+run = "uv sync --all-extras --frozen"
+
+[tasks.lock]
+description = "Regenerate uv.lock from pyproject.toml"
+run = "uv lock"
+
+[tasks."pre-commit:install"]
+description = "Install pre-commit hooks"
+run = "pre-commit install --install-hooks"
+
+# ---------- Quality ----------
+
+[tasks.fmt]
+description = "Format code with ruff"
+run = ["uv run ruff format pyorient tests", "uv run ruff check --fix pyorient tests"]
+
+[tasks.lint]
+description = "Lint everything"
+run = [
+  "uv run ruff format --check pyorient tests",
+  "uv run ruff check pyorient tests",
+  "uv run mypy pyorient",
+]
+
+[tasks.test]
+description = "Run pytest"
+run = "uv run pytest -q"
+
+[tasks.pytest]
+description = "Run focused pytest with passthrough args, e.g. mise run pytest -- -q tests/test_socket_health.py"
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+uv run --extra dev pytest --no-cov "$@"
+'''
+
+[tasks."ci:pre-commit"]
+description = "Run all pre-commit hooks"
+run = "pre-commit run --all-files"

@@ -21,19 +21,19 @@ except ImportError:
 
 def getTestConfig():
     config = configparser.RawConfigParser()
-    config.read('tests.cfg')
+    config.read("tests.cfg")
 
     # getfloat() raises an exception if the value is not a float
     # getint() and getboolean() also do this for their respective types
     conf = {
-        'host': config.get('server', 'host'),
-        'port': config.get('server', 'port'),
-        'canroot': config.getboolean('server', 'canroot'),
-        'rootu': config.get('root', 'user'),
-        'rootp': config.get('root', 'pwd'),
-        'useru': config.get('user', 'user'),
-        'userp': config.get('user', 'pwd'),
-        'existing_db': config.get('db', 'existing'),
-        'new_db': config.get('db', 'new'),
+        "host": config.get("server", "host"),
+        "port": config.get("server", "port"),
+        "canroot": config.getboolean("server", "canroot"),
+        "rootu": config.get("root", "user"),
+        "rootp": config.get("root", "pwd"),
+        "useru": config.get("user", "user"),
+        "userp": config.get("user", "pwd"),
+        "existing_db": config.get("db", "existing"),
+        "new_db": config.get("db", "new"),
     }
     return conf

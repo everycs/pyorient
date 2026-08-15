@@ -1,15 +1,26 @@
-# -*- coding: utf-8 -*-
-from .base import BaseMessage
-from .records import RecordUpdateMessage, RecordDeleteMessage, RecordCreateMessage
+from ..constants import (
+    COMMAND_OP,
+    FIELD_BOOLEAN,
+    FIELD_BYTE,
+    FIELD_CHAR,
+    FIELD_INT,
+    FIELD_LONG,
+    FIELD_SHORT,
+    FIELD_STRING,
+    QUERY_ASYNC,
+    QUERY_CMD,
+    QUERY_GREMLIN,
+    QUERY_SCRIPT,
+    QUERY_SYNC,
+    QUERY_TYPES,
+    TX_COMMIT_OP,
+)
 from ..exceptions import PyOrientBadMethodCallException
-from ..constants import COMMAND_OP, FIELD_BOOLEAN, FIELD_BYTE, FIELD_CHAR, \
-    FIELD_INT, FIELD_LONG, FIELD_SHORT, FIELD_STRING, QUERY_SYNC, FIELD_BYTES, \
-    TX_COMMIT_OP, QUERY_GREMLIN, QUERY_ASYNC, QUERY_CMD, QUERY_TYPES, \
-    QUERY_SCRIPT
-from ..utils import need_connected, need_db_opened, dlog
+from ..utils import need_connected, need_db_opened
+from .base import BaseMessage
+from .records import RecordCreateMessage, RecordDeleteMessage, RecordUpdateMessage
 
-
-__author__ = 'Ostico <ostico@gmail.com>'
+__author__ = "Ostico <ostico@gmail.com>"
 
 
 #
@@ -39,6 +50,7 @@ __author__ = 'Ostico <ostico@gmail.com>'
 #   reflection using the default constructor and invoking the fromStream() method against it
 # command-payload is the command's serialized payload (see Network-Binary-Protocol-Commands)
 
+
 # Response is different for synchronous and asynchronous request:
 # synchronous:
 # synch-result-type can be:
@@ -61,24 +73,23 @@ __author__ = 'Ostico <ostico@gmail.com>'
 # asynch-result-content, can only be a record
 #
 class CommandMessage(BaseMessage):
-
     def __init__(self, _orient_socket):
-        super( CommandMessage, self ).__init__(_orient_socket)
+        super().__init__(_orient_socket)
 
-        self._query = ''
+        self._query = ""
         self._limit = 20
-        self._fetch_plan = '*:0'
+        self._fetch_plan = "*:0"
         self._command_type = QUERY_SYNC
-        self._mod_byte = 's'
+        self._mod_byte = "s"
 
-        self._append( ( FIELD_BYTE, COMMAND_OP ) )
+        self._append((FIELD_BYTE, COMMAND_OP))
 
     @need_db_opened
-    def prepare(self, params=None ):
+    def prepare(self, params=None):
 
-        if isinstance( params, tuple ) or isinstance( params, list ):
+        if isinstance(params, tuple) or isinstance(params, list):
             try:
-                self.set_command_type( params[0] )
+                self.set_command_type(params[0])
 
                 self._query = params[1]
                 self._limit = params[2]
@@ -86,53 +97,51 @@ class CommandMessage(BaseMessage):
 
                 # callback function use to operate
                 # over the async fetched records
-                self.set_callback( params[4] )
+                self.set_callback(params[4])
 
             except IndexError:
                 # Use default for non existent indexes
                 pass
 
-        if self._command_type == QUERY_CMD \
-                or self._command_type == QUERY_SYNC \
-                or self._command_type == QUERY_SCRIPT \
-                or self._command_type == QUERY_GREMLIN:
-            self._mod_byte = 's'
+        if (
+            self._command_type == QUERY_CMD
+            or self._command_type == QUERY_SYNC
+            or self._command_type == QUERY_SCRIPT
+            or self._command_type == QUERY_GREMLIN
+        ):
+            self._mod_byte = "s"
         else:
             if self._callback is None:
-                raise PyOrientBadMethodCallException( "No callback was provided.", [])
-            self._mod_byte = 'a'
+                raise PyOrientBadMethodCallException("No callback was provided.", [])
+            self._mod_byte = "a"
 
-        _payload_definition = [
-            ( FIELD_STRING, self._command_type ),
-            ( FIELD_STRING, self._query )
-        ]
+        _payload_definition = [(FIELD_STRING, self._command_type), (FIELD_STRING, self._query)]
 
-        if self._command_type == QUERY_ASYNC \
-                or self._command_type == QUERY_SYNC \
-                or self._command_type == QUERY_GREMLIN:
-
+        if (
+            self._command_type == QUERY_ASYNC
+            or self._command_type == QUERY_SYNC
+            or self._command_type == QUERY_GREMLIN
+        ):
             # a limit specified in a sql string should always override a
             # limit parameter pass to prepare()
-            if ' LIMIT ' not in self._query.upper() or self._command_type == QUERY_GREMLIN:
-                _payload_definition.append( ( FIELD_INT, self._limit ) )
+            if " LIMIT " not in self._query.upper() or self._command_type == QUERY_GREMLIN:
+                _payload_definition.append((FIELD_INT, self._limit))
             else:
-                _payload_definition.append( ( FIELD_INT, -1 ) )
+                _payload_definition.append((FIELD_INT, -1))
 
-            _payload_definition.append( ( FIELD_STRING, self._fetch_plan ) )
+            _payload_definition.append((FIELD_STRING, self._fetch_plan))
 
         if self._command_type == QUERY_SCRIPT:
-            _payload_definition.insert( 1, ( FIELD_STRING, 'sql' ) )
+            _payload_definition.insert(1, (FIELD_STRING, "sql"))
 
-        _payload_definition.append( ( FIELD_INT, 0 ) )
+        _payload_definition.append((FIELD_INT, 0))
 
-        payload = b''.join(
-            self._encode_field( x ) for x in _payload_definition
-        )
+        payload = b"".join(self._encode_field(x) for x in _payload_definition)
 
-        self._append( ( FIELD_BYTE, self._mod_byte ) )
-        self._append( ( FIELD_STRING, payload ) )
+        self._append((FIELD_BYTE, self._mod_byte))
+        self._append((FIELD_STRING, payload))
 
-        return super( CommandMessage, self ).prepare()
+        return super().prepare()
 
     def fetch_response(self):
 
@@ -141,7 +150,7 @@ class CommandMessage(BaseMessage):
             return self
 
         # decode header only
-        super( CommandMessage, self ).fetch_response()
+        super().fetch_response()
 
         if self._command_type == QUERY_ASYNC:
             self._read_async_records()
@@ -153,9 +162,7 @@ class CommandMessage(BaseMessage):
             # user choice if present
             self._command_type = _command_type
         else:
-            raise PyOrientBadMethodCallException(
-                _command_type + ' is not a valid command type', []
-            )
+            raise PyOrientBadMethodCallException(_command_type + " is not a valid command type", [])
         return self
 
     def set_fetch_plan(self, _fetch_plan):
@@ -174,32 +181,32 @@ class CommandMessage(BaseMessage):
 
         # type of response
         # decode body char with flag continue ( Header already read )
-        response_type = self._decode_field( FIELD_CHAR )
+        response_type = self._decode_field(FIELD_CHAR)
         if not isinstance(response_type, str):
             response_type = response_type.decode()
         res = []
-        if response_type == 'n':
-            self._append( FIELD_CHAR )
-            super( CommandMessage, self ).fetch_response(True)
+        if response_type == "n":
+            self._append(FIELD_CHAR)
+            super().fetch_response(True)
             # end Line \x00
             return None
-        elif response_type == 'r' or response_type == 'w':
-            res = [ self._read_record() ]
-            self._append( FIELD_CHAR )
+        elif response_type == "r" or response_type == "w":
+            res = [self._read_record()]
+            self._append(FIELD_CHAR)
             # end Line \x00
-            _res = super( CommandMessage, self ).fetch_response(True)
-            if response_type == 'w':
-                res = [ res[0].oRecordData['result'] ]
-        elif response_type == 'a':
-            self._append( FIELD_STRING )
-            self._append( FIELD_CHAR )
-            res = [ super( CommandMessage, self ).fetch_response(True)[0] ]
-        elif response_type == 'l':
-            self._append( FIELD_INT )
-            list_len = super( CommandMessage, self ).fetch_response(True)[0]
+            _res = super().fetch_response(True)
+            if response_type == "w":
+                res = [res[0].oRecordData["result"]]
+        elif response_type == "a":
+            self._append(FIELD_STRING)
+            self._append(FIELD_CHAR)
+            res = [super().fetch_response(True)[0]]
+        elif response_type == "l":
+            self._append(FIELD_INT)
+            list_len = super().fetch_response(True)[0]
 
             for n in range(0, list_len):
-                res.append( self._read_record() )
+                res.append(self._read_record())
 
             # async-result-type can be:
             # 0: no records remain to be fetched
@@ -211,8 +218,8 @@ class CommandMessage(BaseMessage):
             # cache = cached_results['cached']
         else:
             # this should be never happen, used only to debug the protocol
-            msg = b''
-            self._orientSocket._socket.setblocking( 0 )
+            msg = b""
+            self._orientSocket._socket.setblocking(0)
             m = self._orientSocket.read(1)
             while m != "":
                 msg += m
@@ -221,12 +228,13 @@ class CommandMessage(BaseMessage):
         return res
 
     def set_callback(self, func):
-        if hasattr(func, '__call__'):
+        if callable(func):
             self._callback = func
         else:
-            raise PyOrientBadMethodCallException( func + " is not a callable "
-                                                         "function", [])
+            raise PyOrientBadMethodCallException(func + " is not a callable function", [])
         return self
+
+
 #
 # TX COMMIT
 #
@@ -241,6 +249,7 @@ class CommandMessage(BaseMessage):
 #     entry-content for CREATE: (record-content:bytes)
 #     entry-content for UPDATE: (version:record-version)(content-changed:boolean)(record-content:bytes)
 #     entry-content for DELETE: (version:record-version)
+
 
 # Response: (created-record-count:int)[(client-specified-cluster-id:short)
 #   (client-specified-cluster-position:long)(created-cluster-id:short)
@@ -273,7 +282,7 @@ class CommandMessage(BaseMessage):
 #   Take a look at the main page for more details.
 class _TXCommitMessage(BaseMessage):
     def __init__(self, _orient_socket):
-        super(_TXCommitMessage, self).__init__(_orient_socket)
+        super().__init__(_orient_socket)
 
         self._tx_id = -1
         self._operation_stack = []
@@ -283,38 +292,34 @@ class _TXCommitMessage(BaseMessage):
         self._temp_cluster_position_seq = -2
 
         # order matters
-        self._append(( FIELD_BYTE, TX_COMMIT_OP ))
+        self._append((FIELD_BYTE, TX_COMMIT_OP))
         self._command = TX_COMMIT_OP
 
     @need_connected
     def prepare(self, params=None):
 
-        self._append(( FIELD_INT, self.get_transaction_id() ))
-        self._append(( FIELD_BOOLEAN, True ))
+        self._append((FIELD_INT, self.get_transaction_id()))
+        self._append((FIELD_BOOLEAN, True))
 
         for k, v in enumerate(self._operation_stack):
-            self._append(( FIELD_BYTE, chr(1) ))  # start of records
+            self._append((FIELD_BYTE, chr(1)))  # start of records
             for field in v:
                 self._append(field)
 
-        self._append(( FIELD_BYTE, chr(0) ))
-        self._append(( FIELD_STRING, "" ))
+        self._append((FIELD_BYTE, chr(0)))
+        self._append((FIELD_STRING, ""))
 
-        return super(_TXCommitMessage, self).prepare()
+        return super().prepare()
 
     def send(self):
-        return super(_TXCommitMessage, self).send()
+        return super().send()
 
     def fetch_response(self):
         # self.dump_streams()
 
-        super(_TXCommitMessage, self).fetch_response()
+        super().fetch_response()
 
-        result = {
-            'created': [],
-            'updated': [],
-            'changes': []
-        }
+        result = {"created": [], "updated": [], "changes": []}
 
         items = self._decode_field(FIELD_INT)
         for x in range(0, items):
@@ -325,55 +330,55 @@ class _TXCommitMessage(BaseMessage):
             #     (created-cluster-id:short)
             #     (created-cluster-position:long)
             # ]*
-            result['created'].append(
+            result["created"].append(
                 {
-                    'client_c_id': self._decode_field(FIELD_SHORT),
-                    'client_c_pos': self._decode_field(FIELD_LONG),
-                    'created_c_id': self._decode_field(FIELD_SHORT),
-                    'created_c_pos': self._decode_field(FIELD_LONG)
+                    "client_c_id": self._decode_field(FIELD_SHORT),
+                    "client_c_pos": self._decode_field(FIELD_LONG),
+                    "created_c_id": self._decode_field(FIELD_SHORT),
+                    "created_c_pos": self._decode_field(FIELD_LONG),
                 }
             )
 
-            operation = self._pre_operation_records[
-                str(result['created'][-1]['client_c_pos'])
-            ]
+            operation = self._pre_operation_records[str(result["created"][-1]["client_c_pos"])]
 
-            rid = "#" + str(result['created'][-1]['created_c_id']) + \
-                  ":" + str(result['created'][-1]['created_c_pos'])
+            rid = (
+                "#"
+                + str(result["created"][-1]["created_c_id"])
+                + ":"
+                + str(result["created"][-1]["created_c_pos"])
+            )
 
-            record = getattr(operation, "_record_content")
+            record = operation._record_content
             record.update(__version=1, __rid=rid)
 
             self._operation_records[rid] = record
 
         items = self._decode_field(FIELD_INT)
         for x in range(0, items):
-
             # (updated-record-count:int)
             # [
             # (updated-cluster-id:short)
             #     (updated-cluster-position:long)
             #     (new-record-version:int)
             # ]*
-            result['updated'].append(
+            result["updated"].append(
                 {
-                    'updated_c_id': self._decode_field(FIELD_SHORT),
-                    'updated_c_pos': self._decode_field(FIELD_LONG),
-                    'new_version': self._decode_field(FIELD_INT),
+                    "updated_c_id": self._decode_field(FIELD_SHORT),
+                    "updated_c_pos": self._decode_field(FIELD_LONG),
+                    "new_version": self._decode_field(FIELD_INT),
                 }
             )
 
             try:
-                operation = self._pre_operation_records[
-                    str(result['updated'][-1]['updated_c_pos'])
-                ]
-                record = getattr(operation, "_record_content")
-                rid = "#" + str(result['updated'][-1]['updated_c_id']) + \
-                      ":" + str(result['updated'][-1]['updated_c_pos'])
-                record.update(
-                    __version=result['updated'][-1]['new_version'],
-                    __rid=rid
+                operation = self._pre_operation_records[str(result["updated"][-1]["updated_c_pos"])]
+                record = operation._record_content
+                rid = (
+                    "#"
+                    + str(result["updated"][-1]["updated_c_id"])
+                    + ":"
+                    + str(result["updated"][-1]["updated_c_pos"])
                 )
+                record.update(__version=result["updated"][-1]["new_version"], __rid=rid)
 
                 self._operation_records[rid] = record
 
@@ -391,19 +396,19 @@ class _TXCommitMessage(BaseMessage):
                 #     (updated-page-index:long)
                 #     (updated-page-offset:int)
                 # ]*
-                result['updated'].append(
+                result["updated"].append(
                     {
-                        'uuid_high': self._decode_field(FIELD_LONG),
-                        'uuid_low': self._decode_field(FIELD_LONG),
-                        'file_id': self._decode_field(FIELD_LONG),
-                        'page_index': self._decode_field(FIELD_LONG),
-                        'page_offset': self._decode_field(FIELD_INT),
+                        "uuid_high": self._decode_field(FIELD_LONG),
+                        "uuid_low": self._decode_field(FIELD_LONG),
+                        "file_id": self._decode_field(FIELD_LONG),
+                        "page_index": self._decode_field(FIELD_LONG),
+                        "page_offset": self._decode_field(FIELD_INT),
                     }
                 )
 
         self.dump_streams()
 
-        return self._operation_records #  [self._operation_records, result]
+        return self._operation_records  #  [self._operation_records, result]
 
     def attach(self, operation):
 
@@ -412,45 +417,47 @@ class _TXCommitMessage(BaseMessage):
             raise AssertionError("A subclass of BaseMessage was expected")
 
         if isinstance(operation, RecordUpdateMessage):
-            o_record_enc = self.get_serializer().encode(getattr(operation, "_record_content"))
-            self._operation_stack.append((
-                ( FIELD_BYTE, chr(1) ),
-                ( FIELD_SHORT, int(getattr(operation, "_cluster_id")) ),
-                ( FIELD_LONG, int(getattr(operation, "_cluster_position")) ),
-                ( FIELD_BYTE, getattr(operation, "_record_type") ),
-                ( FIELD_INT, int(getattr(operation, "_record_version")) ),
-                ( FIELD_STRING, o_record_enc ),
-            ))
+            o_record_enc = self.get_serializer().encode(operation._record_content)
+            self._operation_stack.append(
+                (
+                    (FIELD_BYTE, chr(1)),
+                    (FIELD_SHORT, int(operation._cluster_id)),
+                    (FIELD_LONG, int(operation._cluster_position)),
+                    (FIELD_BYTE, operation._record_type),
+                    (FIELD_INT, int(operation._record_version)),
+                    (FIELD_STRING, o_record_enc),
+                )
+            )
 
             if self.get_protocol() >= 23:
-                self._operation_stack[-1] = \
-                    self._operation_stack[-1] +\
-                    ( ( FIELD_BOOLEAN, bool(getattr(operation, "_update_content") ) ), )
+                self._operation_stack[-1] = self._operation_stack[-1] + (
+                    (FIELD_BOOLEAN, bool(operation._update_content)),
+                )
 
-            self._pre_operation_records[
-                str(getattr(operation, "_cluster_position"))
-            ] = operation
+            self._pre_operation_records[str(operation._cluster_position)] = operation
 
         elif isinstance(operation, RecordDeleteMessage):
-            self._operation_stack.append((
-                ( FIELD_BYTE, chr(2) ),
-                ( FIELD_SHORT, int(getattr(operation, "_cluster_id")) ),
-                ( FIELD_LONG, int(getattr(operation, "_cluster_position")) ),
-                ( FIELD_BYTE, getattr(operation, "_record_type") ),
-                ( FIELD_INT, int(getattr(operation, "_record_version")) ),
-            ))
+            self._operation_stack.append(
+                (
+                    (FIELD_BYTE, chr(2)),
+                    (FIELD_SHORT, int(operation._cluster_id)),
+                    (FIELD_LONG, int(operation._cluster_position)),
+                    (FIELD_BYTE, operation._record_type),
+                    (FIELD_INT, int(operation._record_version)),
+                )
+            )
         elif isinstance(operation, RecordCreateMessage):
-            o_record_enc = self.get_serializer().encode(getattr(operation, "_record_content"))
-            self._operation_stack.append((
-                ( FIELD_BYTE, chr(3) ),
-                ( FIELD_SHORT, int(-1) ),
-                ( FIELD_LONG, int(self._temp_cluster_position_seq) ),
-                ( FIELD_BYTE, getattr(operation, "_record_type") ),
-                ( FIELD_STRING, o_record_enc ),
-            ))
-            self._pre_operation_records[
-                str(self._temp_cluster_position_seq)
-            ] = operation
+            o_record_enc = self.get_serializer().encode(operation._record_content)
+            self._operation_stack.append(
+                (
+                    (FIELD_BYTE, chr(3)),
+                    (FIELD_SHORT, (-1)),
+                    (FIELD_LONG, int(self._temp_cluster_position_seq)),
+                    (FIELD_BYTE, operation._record_type),
+                    (FIELD_STRING, o_record_enc),
+                )
+            )
+            self._pre_operation_records[str(self._temp_cluster_position_seq)] = operation
             self._temp_cluster_position_seq -= 1
         else:
             raise PyOrientBadMethodCallException(
@@ -470,7 +477,7 @@ class _TXCommitMessage(BaseMessage):
 
             # write in extended mode to make it easy to read
             # seconds * 1000000 to get the equivalent microseconds
-            _sm = ( delta.seconds + delta.days * 24 * 3600 ) * 10 ** 6
+            _sm = (delta.seconds + delta.days * 24 * 3600) * 10**6
             _ms = delta.microseconds
             _mstime = _sm + _ms
             # remove sign
@@ -481,7 +488,7 @@ class _TXCommitMessage(BaseMessage):
             # we need only a transaction unique for this session
             # not a real UUID
             if _mstime & 0x80000000:
-                self._tx_id = int(( _mstime - 0x80000000 ) & 0xFFFFFFFF)
+                self._tx_id = int((_mstime - 0x80000000) & 0xFFFFFFFF)
             else:
                 self._tx_id = int(_mstime & 0xFFFFFFFF)
 
@@ -515,17 +522,17 @@ class _TXCommitMessage(BaseMessage):
         self._orientSocket.in_transaction = False
         return self
 
+
 #
 # TX COMMIT facade
 #
 class TxCommitMessage:
-
     def __init__(self, _orient_socket):
         self._transaction = _TXCommitMessage(_orient_socket)
         pass
 
     def attach(self, operation):
-        self._transaction.attach( operation )
+        self._transaction.attach(operation)
         return self
 
     def begin(self):
