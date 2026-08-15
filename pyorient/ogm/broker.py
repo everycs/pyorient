@@ -1,6 +1,7 @@
 from .operators import LogicalConnective
 
-class Broker(object):
+
+class Broker:
     """All node and relationship classes registered with a Graph have a
     corresponding Broker, to provide a shorthand for dealing with elements
     of those types.
@@ -31,6 +32,7 @@ class Broker(object):
     by assigning your custom Broker type instance to another attribute (if you
     want to use 'objects' as the name of a Property, for example).
     """
+
     def __init__(self, g=None, element_cls=None):
         self.g = g
         self.element_cls = element_cls
@@ -45,11 +47,11 @@ class Broker(object):
             q = self.g.query(self.element_cls)
             return q.filter(entities[0]).filter_by(**filter_by)
         else:
-            return self.g.query(self.element_cls, *entities).\
-                        filter_by(**filter_by)
+            return self.g.query(self.element_cls, *entities).filter_by(**filter_by)
 
     def query_command(self, *entities, **filter_by):
         return self.query(*entities, **filter_by)
+
 
 class VertexBroker(Broker):
     def create(self, **kwargs):
@@ -58,18 +60,17 @@ class VertexBroker(Broker):
     def create_command(self, **kwargs):
         return self.g.create_vertex_command(self.element_cls, **kwargs)
 
+
 class EdgeBroker(Broker):
     def create(self, from_vertex, to_vertex, **kwargs):
-        return self.g.create_edge(
-            self.element_cls, from_vertex, to_vertex, **kwargs)
+        return self.g.create_edge(self.element_cls, from_vertex, to_vertex, **kwargs)
 
     def create_command(self, from_vertex, to_vertex, **kwargs):
-        return self.g.create_edge_command(
-            self.element_cls, from_vertex, to_vertex, **kwargs)
+        return self.g.create_edge_command(self.element_cls, from_vertex, to_vertex, **kwargs)
+
 
 def get_broker(cls):
     for v in cls.__dict__.values():
         if isinstance(v, Broker):
             return v
     return None
-

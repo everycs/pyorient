@@ -1,38 +1,40 @@
-import sys
-import time
-from datetime import date, datetime
-from decimal import Decimal
-
 try:
     basestring
 except NameError:
     basestring = str
 
-class OrientRecord(object):
+
+class OrientRecord:
     """
     Object that represent an Orient Document / Record
 
     """
+
     oRecordData = property(lambda self: self.__o_storage)
 
     def __str__(self):
         rep = ""
         if self.__o_storage:
-            rep = str( self.__o_storage )
+            rep = str(self.__o_storage)
         if self.__o_class is not None:
             rep = "'@" + str(self.__o_class) + "':" + rep + ""
         if self.__version is not None:
             rep = rep + ",'version':" + str(self.__version)
         if self.__rid is not None:
             rep = rep + ",'rid':'" + str(self.__rid) + "'"
-        return '{' + rep + '}'
+        return "{" + rep + "}"
 
     @staticmethod
     def addslashes(string):
-        l = [ "\\", '"', "'", "\0", ]
+        l = [
+            "\\",
+            '"',
+            "'",
+            "\0",
+        ]
         for i in l:
             if i in string:
-                string = string.replace( i, '\\' + i )
+                string = string.replace(i, "\\" + i)
         return string
 
     def __init__(self, content=None):
@@ -45,42 +47,42 @@ class OrientRecord(object):
         if not content:
             content = {}
         for key in content.keys():
-            if key == '__rid':  # Ex: select @rid, field from v_class
-                self.__rid = content[ key ]
+            if key == "__rid":  # Ex: select @rid, field from v_class
+                self.__rid = content[key]
                 # self.__rid = OrientRecordLink( content[ key ][ 1: ] )
-            elif key == '__version':  # Ex: select @rid, @version from v_class
+            elif key == "__version":  # Ex: select @rid, @version from v_class
                 self.__version = content[key]
-            elif key == '__o_class':
-                self.__o_class = content[ key ]
-            elif key[0:1] == '@':
+            elif key == "__o_class":
+                self.__o_class = content[key]
+            elif key[0:1] == "@":
                 # special case dict
                 # { '@my_class': { 'accommodation': 'hotel' } }
                 self.__o_class = key[1:]
                 for _key, _value in content[key].items():
                     if isinstance(_value, basestring):
-                        self.__o_storage[_key] = self.addslashes( _value )
+                        self.__o_storage[_key] = self.addslashes(_value)
                     else:
                         self.__o_storage[_key] = _value
-            elif key == '__o_storage':
+            elif key == "__o_storage":
                 self.__o_storage = content[key]
             else:
                 self.__o_storage[key] = content[key]
 
     def _set_keys(self, content=dict):
         for key in content.keys():
-                self._set_keys( content[key] )
+            self._set_keys(content[key])
 
     @property
     def _in(self):
         try:
-            return self.__o_storage['in']
+            return self.__o_storage["in"]
         except KeyError:
             return None
 
     @property
     def _out(self):
         try:
-            return self.__o_storage['out']
+            return self.__o_storage["out"]
         except KeyError:
             return None
 
@@ -97,13 +99,14 @@ class OrientRecord(object):
         return self.__o_class
 
     def update(self, **kwargs):
-        self.__rid = kwargs.get('__rid', None)
-        self.__version = kwargs.get('__version', None)
+        self.__rid = kwargs.get("__rid")
+        self.__version = kwargs.get("__version")
         if self.__o_class is None:
-            self.__o_class = kwargs.get('__o_class', None)
+            self.__o_class = kwargs.get("__o_class")
 
     """ This method is for backward compatibility when someone
         use 'getattr(record, a_key)' """
+
     def __getattr__(self, item):
         """
         :param item: string
@@ -113,11 +116,10 @@ class OrientRecord(object):
         try:
             return self.__o_storage[item]
         except KeyError:
-            raise AttributeError( "'OrientRecord' object has no attribute "
-                                  "'" + item + "'" )
+            raise AttributeError("'OrientRecord' object has no attribute '" + item + "'")
 
 
-class OrientRecordLink(object):
+class OrientRecordLink:
     def __init__(self, recordlink):
         cid, rpos = recordlink.split(":")
         self.__link = recordlink
@@ -134,10 +136,11 @@ class OrientRecordLink(object):
         return "#%s" % self.__link
 
 
-class OrientBinaryObject(object):
+class OrientBinaryObject:
     """
     This will be a RidBag
     """
+
     def __init__(self, stri):
         self.b64 = stri
 
@@ -146,10 +149,11 @@ class OrientBinaryObject(object):
 
     def getBin(self):
         import base64
+
         return base64.b64decode(self.b64)
 
 
-class OrientCluster(object):
+class OrientCluster:
     def __init__(self, name, cluster_id, cluster_type=None, segment=None):
         """
         Information regarding a Cluster on the Orient Server
@@ -175,8 +179,7 @@ class OrientCluster(object):
         return self.name != other.name or self.id != other.id
 
 
-class OrientVersion(object):
-
+class OrientVersion:
     def __init__(self, release):
         """
         Object representing Orient db release Version
@@ -201,47 +204,48 @@ class OrientVersion(object):
 
         self._parse_version(release)
 
-    def _parse_version( self, string_release ):
+    def _parse_version(self, string_release):
 
         import re
+
         if not isinstance(string_release, str):
             string_release = string_release.decode()
 
         try:
-            version_info = string_release.split( "." )
+            version_info = string_release.split(".")
             self.major = version_info[0]
             self.minor = version_info[1]
             self.build = version_info[2]
         except IndexError:
             pass
 
-        regx = re.match('.*([0-9]+).*', self.major )
+        regx = re.match(".*([0-9]+).*", self.major)
         self.major = regx.group(1)
 
         try:
-            _temp = self.minor.split( "-" )
+            _temp = self.minor.split("-")
             self.minor = _temp[0]
             self.subversion = _temp[1]
         except IndexError:
             pass
 
         try:
-            regx = re.match( '([0-9]+)[\.\- ]*(.*)', self.build )
+            regx = re.match(r"([0-9]+)[\.\- ]*(.*)", self.build)
             self.build = regx.group(1)
             self.subversion = regx.group(2)
         except TypeError:
             pass
 
-        self.major = int( self.major )
-        self.minor = int( self.minor )
-        self.build = 0 if self.build is None else int( self.build )
-        self.subversion = '' if self.subversion is None else str( self.subversion )
+        self.major = int(self.major)
+        self.minor = int(self.minor)
+        self.build = 0 if self.build is None else int(self.build)
+        self.subversion = "" if self.subversion is None else str(self.subversion)
 
     def __str__(self):
         return self.release
 
 
-class OrientNode(object):
+class OrientNode:
     def __init__(self, node_dict=None):
         """
         Represent a server node in a multi clusered configuration
@@ -269,17 +273,17 @@ class OrientNode(object):
             self._parse_dict(node_dict)
 
     def _parse_dict(self, node_dict):
-        self.id = node_dict['id']
-        self.name = node_dict['name']
-        self.started_on = node_dict['startedOn']
+        self.id = node_dict["id"]
+        self.name = node_dict["name"]
+        self.started_on = node_dict["startedOn"]
         listener = None
-        for l in node_dict['listeners']:
-            if l['protocol'] == 'ONetworkProtocolBinary':
+        for l in node_dict["listeners"]:
+            if l["protocol"] == "ONetworkProtocolBinary":
                 listener = l
                 break
 
         if listener:
-            listen = listener['listen'].split(':')
+            listen = listener["listen"].split(":")
             self.host = listen[0]
             self.port = listen[1]
 

@@ -43,7 +43,7 @@ for conf in configs:
     Config.from_url(conf, 'root', 'root')
 ```
 
-The first two and the last two configs, above, denote _the same database_. The first called _a_, and the second called _test_. A port number of 2424 will be assumed when none is given. See the OrientDB documentation for more information about _Paginated Local Storage_. 
+The first two and the last two configs, above, denote _the same database_. The first called _a_, and the second called _test_. A port number of 2424 will be assumed when none is given. See the OrientDB documentation for more information about _Paginated Local Storage_.
 
 
 > If you browse the OGM tests from the pyorient repository, you will notice an optional argument they use for their **Config**:
@@ -72,7 +72,7 @@ class Likes(Relationship):
     pass
 ```
 
-Each call to declarative_node() and declarative_relationship() will create a new registry. 
+Each call to declarative_node() and declarative_relationship() will create a new registry.
 
 > The mapper will preserve inheritance hierarchies of nodes and relationships.
 
@@ -106,7 +106,7 @@ find_bar = g.foos.query(name='Bar')
 
 Here, _foos_ and _Foo.objects_ are the same thing, an instance of **Node**.**Broker**.
 
-Plurals make mapping code a lot more readable. The mapper is actually fairly stubborn about this: if your node class lacks an *element_plural*, or your relationship class lacks a _label_, the Graph - here, _g_ - will not be given a broker for your class. 
+Plurals make mapping code a lot more readable. The mapper is actually fairly stubborn about this: if your node class lacks an *element_plural*, or your relationship class lacks a _label_, the Graph - here, _g_ - will not be given a broker for your class.
 
 Notice how the broker _create_ method hides whether you are working with a vertex or an edge. Manual use is more verbose:
 ```python
@@ -158,7 +158,7 @@ In this example, the dynamically generated vertex types will have SchemaNode at 
 
 > If you want more nicely named brokers (with actual plural nouns), you will need a custom post-process of the registry returned by *build_mapping*.
 
-### Batching 
+### Batching
 
 The mapper has basic support for transactions. Besides being useful for concurrency, batching also reduces network round-trip time.
 
@@ -218,7 +218,7 @@ Otherwise, just use the _commit_ method (or an empty slice - without assignment)
 batch.commit()
 ```
 
-> The special attribute that we have not yet discussed, *element_type*, is redundant here. More generally, it tells the mapper what name to use for the corresponding schema class. 
+> The special attribute that we have not yet discussed, *element_type*, is redundant here. More generally, it tells the mapper what name to use for the corresponding schema class.
 
 ### Scripting
 
@@ -240,4 +240,3 @@ wallaces = g.gremlin('find_people', 'Wallace')
 ```
 
 The **Scripts**._add_, and the **Graph**._gremlin_ methods take an optional _namespace_ argument, when you need such organisation.
-

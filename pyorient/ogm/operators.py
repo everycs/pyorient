@@ -1,8 +1,8 @@
-#from enum import Enum
+# from enum import Enum
 
 # Enum only in Python >= 3.4
-#class Operator(Enum):
-class Operator(object):
+# class Operator(Enum):
+class Operator:
     And = 0
     Equal = 1
     GreaterEqual = 2
@@ -26,7 +26,8 @@ class Operator(object):
     Mod = 20
     InstanceOf = 21
 
-class LogicalConnective(object):
+
+class LogicalConnective:
     def __init__(self, operator, operands):
         self.operator = operator
         self.operands = operands
@@ -41,27 +42,32 @@ class LogicalConnective(object):
     def __or__(self, other):
         return LogicalConnective.create(Operator.Or, (self, other))
 
+
 def and_(a, b):
     if isinstance(a, LogicalConnective) and isinstance(b, LogicalConnective):
         return LogicalConnective(Operator.And, (a, b))
     else:
-        raise TypeError('Both operands to conjunction must be '
-                        'LogicalConnective objects; got {0} & {1}'.format(
-                            type(a), type(b)))
+        raise TypeError(
+            f"Both operands to conjunction must be LogicalConnective objects; got {type(a)} & {type(b)}"
+        )
+
 
 def or_(a, b):
     if isinstance(a, LogicalConnective) and isinstance(b, LogicalConnective):
         return LogicalConnective(Operator.Or, (a, b))
     else:
-        raise TypeError('Both operands to disjunction must be LogicalConnective '
-                        'objects; got {0} | {1}'.format(type(a), type(b)))
+        raise TypeError(
+            f"Both operands to disjunction must be LogicalConnective objects; got {type(a)} | {type(b)}"
+        )
 
-class IdentityOperand(object):
+
+class IdentityOperand:
     def __eq__(self, value):
         return LogicalConnective(Operator.Equal, (self, value))
 
     def __ne__(self, value):
         return LogicalConnective(Operator.NotEqual, (self, value))
+
 
 class RelativeOperand(IdentityOperand):
     def __ge__(self, value):
@@ -79,6 +85,7 @@ class RelativeOperand(IdentityOperand):
     def between(self, left, right):
         return LogicalConnective(Operator.Between, (self, left, right))
 
+
 class Operand(RelativeOperand):
     def contains(self, contained):
         return LogicalConnective(Operator.Contains, (self, contained))
@@ -87,14 +94,14 @@ class Operand(RelativeOperand):
         return LogicalConnective(Operator.EndsWith, (self, trailing))
 
     def is_(self, value):
-        """ Test if a property is null
+        """Test if a property is null
 
         :param value: May (presently?) only be None
         """
         return LogicalConnective(Operator.Is, (self, value))
 
     def is_not(self, value):
-        """ Test if a property is not nll
+        """Test if a property is not nll
 
         :param value: May (presently?) only be None
         """
@@ -109,31 +116,38 @@ class Operand(RelativeOperand):
     def startswith(self, leading):
         return LogicalConnective(Operator.StartsWith, (self, leading))
 
-class ArithmeticMixin(object):
+
+class ArithmeticMixin:
     def __add__(self, other):
         return ArithmeticOperation(Operator.Add, (self, other))
+
     def __radd__(self, left):
         return ArithmeticOperation(Operator.Add, (left, self))
 
     def __sub__(self, other):
         return ArithmeticOperation(Operator.Sub, (self, other))
+
     def __rsub__(self, left):
         return ArithmeticOperation(Operator.Sub, (left, self))
 
     def __mul__(self, other):
         return ArithmeticOperation(Operator.Mul, (self, other))
+
     def __rmul__(self, left):
         return ArithmeticOperation(Operator.Mul, (left, self))
 
     def __div__(self, other):
         return ArithmeticOperation(Operator.Div, (self, other))
+
     def __rdiv__(self, left):
         return ArithmeticOperation(Operator.Div, (left, self))
 
     def __mod__(self, other):
         return ArithmeticOperation(Operator.Mod, (self, other))
+
     def __rmod__(self, left):
         return ArithmeticOperation(Operator.Mod, (left, self))
+
 
 class ArithmeticOperation(ArithmeticMixin, RelativeOperand):
     def __init__(self, operator, operands):
@@ -151,14 +165,14 @@ class ArithmeticOperation(ArithmeticMixin, RelativeOperand):
 
 
 # Record Attributes
-class InstanceOfMixin(object):
+class InstanceOfMixin:
     @classmethod
     def instanceof(cls, left, right=None):
         if cls is InstanceOf:
             return LogicalConnective(Operator.InstanceOf, (left, right))
-        else: # Subclass
+        else:  # Subclass
             return LogicalConnective(Operator.InstanceOf, (cls, left))
+
 
 def instanceof(left, right):
     return InstanceOfMixin.instanceof(left, right)
-

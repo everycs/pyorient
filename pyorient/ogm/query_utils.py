@@ -1,12 +1,13 @@
 import pyorient.ogm.property
+import pyorient.ogm.what
 
 from .element import GraphElement
+from .operators import ArithmeticOperation, LogicalConnective
 
-import pyorient.ogm.what
-from .operators import LogicalConnective, ArithmeticOperation
 
-class ArgConverter(object):
+class ArgConverter:
     """Convert query function argument to expected string format"""
+
     Label = String = Format = 0
     Expression = 1
     Field = 2
@@ -19,12 +20,12 @@ class ArgConverter(object):
     @staticmethod
     def convert_to(conversion, arg, for_query):
         if conversion is ArgConverter.Label:
-            return '{}'.format(pyorient.ogm.property.PropertyEncoder.encode_value(arg))
+            return f"{pyorient.ogm.property.PropertyEncoder.encode_value(arg)}"
         elif conversion is ArgConverter.Expression:
             if isinstance(arg, LogicalConnective):
-                return '\'{}\''.format(for_query.filter_string(arg))
+                return f"'{for_query.filter_string(arg)}'"
             elif isinstance(arg, ArithmeticOperation):
-                return '\'{}\''.format(for_query.arithmetic_string(arg))
+                return f"'{for_query.arithmetic_string(arg)}'"
             else:
                 return repr(arg)
         elif conversion is ArgConverter.Field:
@@ -56,7 +57,7 @@ class ArgConverter(object):
             if isinstance(arg, pyorient.ogm.what.What):
                 return for_query.build_what(arg)
             else:
-                return 'true' if arg else 'false'
+                return "true" if arg else "false"
         elif conversion is ArgConverter.Name:
             return pyorient.ogm.property.PropertyEncoder.encode_name(arg)
         elif conversion is ArgConverter.Filter:
@@ -66,4 +67,3 @@ class ArgConverter(object):
                 return repr(arg)
         else:
             pass
-

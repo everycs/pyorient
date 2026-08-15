@@ -1,6 +1,7 @@
 from ..utils import to_str
 
-class VertexCommand(object):
+
+class VertexCommand:
     def __init__(self, command_text):
         self.command_text = command_text
 
@@ -8,9 +9,10 @@ class VertexCommand(object):
         return to_str(self.__unicode__())
 
     def __unicode__(self):
-        return u'{}'.format(self.command_text)
+        return f"{self.command_text}"
 
-class CreateEdgeCommand(object):
+
+class CreateEdgeCommand:
     def __init__(self, command_text):
         self.command_text = command_text
         self.retries = None
@@ -20,9 +22,9 @@ class CreateEdgeCommand(object):
 
     def __unicode__(self):
         if self.retries:
-            return u'{} RETRY {}'.format(self.command_text, self.retries)
+            return f"{self.command_text} RETRY {self.retries}"
         else:
-            return u'{}'.format(self.command_text)
+            return f"{self.command_text}"
 
     def retry(self, retries):
         self.retries = retries

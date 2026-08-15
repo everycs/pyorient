@@ -1,21 +1,23 @@
-from .property import *
-from .exceptions import ReservedWordError
-from .declarative import DeclarativeMeta, DeclarativeType
-from .vertex import Vertex
-from .edge import Edge
-from .broker import get_broker
-from .query import Query
-from .batch import Batch
-from .commands import VertexCommand, CreateEdgeCommand
-from ..utils import to_unicode
-
-import pyorient
 from collections import namedtuple
 from os.path import isfile
 
-ServerVersion = namedtuple('orientdb_version', ['major', 'minor', 'build'])
+import pyorient
 
-class Graph(object):
+from ..utils import to_unicode
+from .batch import Batch
+from .broker import get_broker
+from .commands import CreateEdgeCommand, VertexCommand
+from .declarative import DeclarativeType
+from .edge import Edge
+from .exceptions import ReservedWordError
+from .property import *
+from .query import Query
+from .vertex import Vertex
+
+ServerVersion = namedtuple("orientdb_version", ["major", "minor", "build"])
+
+
+class Graph:
     def __init__(self, config, user=None, cred=None, strict=False):
         """Connect to OrientDB graph database, creating the database if
         non-existent.
@@ -60,9 +62,7 @@ class Graph(object):
         # NOTE Odd behaviour; if storage not passed to db_exists, db_create
         # ignores storage
         if not self.client.db_exists(db_name, storage):
-            self.client.db_create(db_name
-                                  , pyorient.DB_TYPE_GRAPH
-                                  , storage)
+            self.client.db_create(db_name, pyorient.DB_TYPE_GRAPH, storage)
 
         if not (user and cred):
             user = config.user
@@ -73,9 +73,9 @@ class Graph(object):
 
         cluster_map = self.client.db_open(db_name, user, cred)
 
-
         self.server_version = ServerVersion(
-            self.client.version.major, self.client.version.minor, self.client.version.build)
+            self.client.version.major, self.client.version.minor, self.client.version.build
+        )
 
         return cluster_map
 
@@ -85,8 +85,7 @@ class Graph(object):
         self.client.connect(config.user, config.cred)
         try:
             dropped_db = db_name or config.db_name
-            self.client.db_drop(db_name or config.db_name
-                                   , storage or config.storage)
+            self.client.db_drop(db_name or config.db_name, storage or config.storage)
         except:
             return False
         finally:
@@ -94,8 +93,7 @@ class Graph(object):
             if last_db and last_db is not dropped_db:
                 # In case we aren't dropping the currently-configured database,
                 # ensure we are still able to use it.
-                self.client.db_open(last_db
-                                    , self._last_user, self._last_cred)
+                self.client.db_open(last_db, self._last_user, self._last_cred)
         return True
 
     def include(self, registry):
@@ -123,9 +121,10 @@ class Graph(object):
         registry = {}
 
         schema = self.client.command(
-            'SELECT FROM (SELECT expand(classes) FROM metadata:schema)'
-            ' WHERE name NOT IN [\'ORole\', \'ORestricted\', \'OTriggered\','
-            ' \'ORIDs\', \'OUser\', \'OIdentity\', \'OSchedule\', \'OFunction\']')
+            "SELECT FROM (SELECT expand(classes) FROM metadata:schema)"
+            " WHERE name NOT IN ['ORole', 'ORestricted', 'OTriggered',"
+            " 'ORIDs', 'OUser', 'OIdentity', 'OSchedule', 'OFunction']"
+        )
 
         def resolve_class(name, registries):
             for r in registries:
@@ -137,16 +136,16 @@ class Graph(object):
             props = {}
             for p in property_schema:
                 linked_class = None
-                if 'linkedClass' in p:
-                    linked_class = resolve_class(p['linkedClass'], registries)
+                if "linkedClass" in p:
+                    linked_class = resolve_class(p["linkedClass"], registries)
 
-                prop_name = p['name']
+                prop_name = p["name"]
                 # Special-case in property, mainly on edges
                 if is_edge:
-                    if p['name'] == 'in':
-                        prop_name = 'in_'
-                    elif p['name'] == 'out':
-                        prop_name = 'out_'
+                    if p["name"] == "in":
+                        prop_name = "in_"
+                    elif p["name"] == "out":
+                        prop_name = "out_"
 
                 props[prop_name] = Graph.property_from_schema(p, linked_class)
             return props
@@ -162,15 +161,15 @@ class Graph(object):
         non_graph_properties = {}
 
         for class_def in schema:
-            class_name = class_def['name']
+            class_name = class_def["name"]
             props = {}
             # Resolve all of the base classes
             base_names = Graph.list_superclasses(class_def)
             bases = []
             for base_name in base_names:
-                if base_name == 'V':
+                if base_name == "V":
                     bases.append(vertex)
-                elif base_name == 'E':
+                elif base_name == "E":
                     bases.append(edge)
                 else:
                     base = resolve_class(base_name, registries)
@@ -181,23 +180,23 @@ class Graph(object):
                         props.update(non_graph_properties.get(base_name, {}))
 
             is_edge = bases and bases[0].decl_type == DeclarativeType.Edge
-            props.update(extract_properties(class_def['properties'], is_edge))
+            props.update(extract_properties(class_def["properties"], is_edge))
 
-            props['class_fields'] = class_def.get('customFields', None) or {}
-            props['abstract'] = class_def.get('abstract', False)
+            props["class_fields"] = class_def.get("customFields", None) or {}
+            props["abstract"] = class_def.get("abstract", False)
 
             if bases:
                 # Create class for the graph type
-                props['decl_type'] = bases[0].decl_type
+                props["decl_type"] = bases[0].decl_type
 
                 if is_edge:
-                    props['label'] = class_name
-                    props['registry_name'] = class_name
+                    props["label"] = class_name
+                    props["registry_name"] = class_name
                 else:
                     if auto_plural:
-                        props['element_plural'] = class_name
-                        props['registry_plural'] = class_name
-                    props['element_type'] = class_name
+                        props["element_plural"] = class_name
+                        props["registry_plural"] = class_name
+                    props["element_type"] = class_name
 
                 # Shouldn't always assume DeclarativeMeta metaclass when constructing the OGM class
                 # inheritance is passed through bases
@@ -208,153 +207,196 @@ class Graph(object):
 
         return registry
 
-    _GROOVY_GET_DB = \
-    '''def db = new com.orientechnologies.orient.core.db.document.ODatabaseDocumentTx("remote:{}:{}/{}");
+    _GROOVY_GET_DB = """def db = new com.orientechnologies.orient.core.db.document.ODatabaseDocumentTx("remote:{}:{}/{}");
     db.open("{}", "{}");
-    '''
+    """
 
-    _GROOVY_NULL_LISTENER = \
-    '''def listener = new com.orientechnologies.orient.core.command.OCommandOutputListener() {
+    _GROOVY_NULL_LISTENER = """def listener = new com.orientechnologies.orient.core.command.OCommandOutputListener() {
         @Override
         public void onMessage(String iText) {}
     };
-    '''
+    """
 
-    _GROOVY_TRY = \
-    '''try {{
+    _GROOVY_TRY = """try {{
     {}
     {}
     }} finally {{
         db.close();
     }}
-    '''
+    """
 
-    def populate(self, load_path, fmt=None
-                 , preserve_cluster_ids=None, delete_rid_mapping=None
-                 , merge=None, migrate_links=None, rebuild_indexes=None):
+    def populate(
+        self,
+        load_path,
+        fmt=None,
+        preserve_cluster_ids=None,
+        delete_rid_mapping=None,
+        merge=None,
+        migrate_links=None,
+        rebuild_indexes=None,
+    ):
         """Populate graph from a database export file.
-           :param fmt: One of 'orientdb', 'graphml', 'graphson'
-           :param preserve_cluster_ids: bool. Otherwise temporary cluster ids
-           can sometimes fail. Only valid for plocal storage.
-           :param delete_rid_mapping: bool. Preserve dictionary mapping old to
-           new rids.
-           :param merge: bool. Merge with current data, or overwrite.
-           :param migrate_links: bool. Update references from old links to new
-           rids.
-           :param rebuild_indexes: bool. Only disable when import doesn't
-           affect indexes.
+        :param fmt: One of 'orientdb', 'graphml', 'graphson'
+        :param preserve_cluster_ids: bool. Otherwise temporary cluster ids
+        can sometimes fail. Only valid for plocal storage.
+        :param delete_rid_mapping: bool. Preserve dictionary mapping old to
+        new rids.
+        :param merge: bool. Merge with current data, or overwrite.
+        :param migrate_links: bool. Update references from old links to new
+        rids.
+        :param rebuild_indexes: bool. Only disable when import doesn't
+        affect indexes.
         """
         if not isfile(load_path):
             return
 
-        import_optionals = ''
+        import_optionals = ""
 
         if preserve_cluster_ids is not None:
-            import_optionals += 'dbImport.setPreserveClusterIDs({});'.format('true' if preserve_cluster_ids else 'false')
+            import_optionals += "dbImport.setPreserveClusterIDs({});".format(
+                "true" if preserve_cluster_ids else "false"
+            )
         if delete_rid_mapping is not None:
-            import_optionals += 'dbImport.setDeleteRIDMapping({});'.format('true' if delete_rid_mapping else 'false')
+            import_optionals += "dbImport.setDeleteRIDMapping({});".format(
+                "true" if delete_rid_mapping else "false"
+            )
         if self.server_version >= (1, 6, 1):
             if merge is not None:
-                import_optionals += 'dbImport.setMerge({});'.format('true' if merge else 'false')
+                import_optionals += "dbImport.setMerge({});".format("true" if merge else "false")
             if migrate_links is not None:
-                import_optionals += 'dbImport.setMigrateLinks({});'.format('true' if migrate_links else 'false')
+                import_optionals += "dbImport.setMigrateLinks({});".format(
+                    "true" if migrate_links else "false"
+                )
             if rebuild_indexes is not None:
-                import_optionals += 'dbImport.setRebuildIndexes({});'.format('true' if rebuild_indexes else 'false')
+                import_optionals += "dbImport.setRebuildIndexes({});".format(
+                    "true" if rebuild_indexes else "false"
+                )
 
-        def_import = \
-            'def dbImport = new com.orientechnologies.orient.core.db.tool.ODatabaseImport(db, "{}", listener);'
+        def_import = 'def dbImport = new com.orientechnologies.orient.core.db.tool.ODatabaseImport(db, "{}", listener);'
 
-        import_commands = \
-        '''{}
-        {}
+        import_commands = f"""{def_import.format(load_path)}
+        {import_optionals}
         dbImport.importDatabase();
         dbImport.close();
-        '''.format(def_import.format(load_path), import_optionals)
+        """
 
         config = self.config
-        import_groovy = \
-            self._GROOVY_GET_DB.format(config.host, config.port, config.db_name, config.user, config.cred) + \
-            self._GROOVY_TRY.format(self._GROOVY_NULL_LISTENER, import_commands)
+        import_groovy = self._GROOVY_GET_DB.format(
+            config.host, config.port, config.db_name, config.user, config.cred
+        ) + self._GROOVY_TRY.format(self._GROOVY_NULL_LISTENER, import_commands)
 
         self.client.gremlin(import_groovy)
 
-    def export(self, save_path, exclude_all=None, include_classes=None
-               , exclude_classes=None, include_clusters=None, exclude_clusters=None
-               , include_info=None, cluster_definitions=None, schema=None
-               , security=None, records=None, index_defs=None
-               , manual_indexes=None, compression_level=None, buffer_size=None):
+    def export(
+        self,
+        save_path,
+        exclude_all=None,
+        include_classes=None,
+        exclude_classes=None,
+        include_clusters=None,
+        exclude_clusters=None,
+        include_info=None,
+        cluster_definitions=None,
+        schema=None,
+        security=None,
+        records=None,
+        index_defs=None,
+        manual_indexes=None,
+        compression_level=None,
+        buffer_size=None,
+    ):
         """Export graph to a (compressed zip) file, without locking the database.
-           :param exclude_all: bool. Blacklist everything from export, unless
-           included by later parameters.
-           :param include_classes: List of strings naming exported classes
-           :param exclude_classes: List of strings naming skipped classes
-           :param include_clusters: List of strings exported clusters
-           :param exclude_clusters: List of strings nameing skipped clusters
-           :param include_info: bool. Whether export includes database info
-           :param cluster_definitions: bool. Whether export defines clusters
-           :param schema: bool. Whether export includes graph schema.
-           :param security: bool. Whether export includes DB security params
-           :param records: bool. Whether export includes record contents
-           :param index_defs: bool. Whether export includes indes definitions
-           :param manual_indexes: bool. Whether export includes manual index
-           contents
-           :param compression_level: In range [0,9], min to max compression.
-           :param buffer_size: Compression buffer size, in bytes.
+        :param exclude_all: bool. Blacklist everything from export, unless
+        included by later parameters.
+        :param include_classes: List of strings naming exported classes
+        :param exclude_classes: List of strings naming skipped classes
+        :param include_clusters: List of strings exported clusters
+        :param exclude_clusters: List of strings nameing skipped clusters
+        :param include_info: bool. Whether export includes database info
+        :param cluster_definitions: bool. Whether export defines clusters
+        :param schema: bool. Whether export includes graph schema.
+        :param security: bool. Whether export includes DB security params
+        :param records: bool. Whether export includes record contents
+        :param index_defs: bool. Whether export includes indes definitions
+        :param manual_indexes: bool. Whether export includes manual index
+        contents
+        :param compression_level: In range [0,9], min to max compression.
+        :param buffer_size: Compression buffer size, in bytes.
         """
-        export_optionals = ''
-        options_str = ''
+        export_optionals = ""
+        options_str = ""
         if exclude_all:
-            options_str += ' -excludeAll'
+            options_str += " -excludeAll"
 
         if include_classes is not None:
-            ic = ' '.join(['ic.add("{}");'.format(c) for c in include_classes])
-            export_optionals += 'def ic = new HashSet<String>(); {} export.setIncludeClasses(ic);'.format(ic)
+            ic = " ".join([f'ic.add("{c}");' for c in include_classes])
+            export_optionals += (
+                f"def ic = new HashSet<String>(); {ic} export.setIncludeClasses(ic);"
+            )
         if exclude_classes is not None:
-            ec = ' '.join(['ec.add("{}");'.format(c) for c in exclude_classes])
-            export_optionals += 'def ec = new HashSet<String>(); {} export.setExcludeClusters(ec);'.format(ec)
+            ec = " ".join([f'ec.add("{c}");' for c in exclude_classes])
+            export_optionals += (
+                f"def ec = new HashSet<String>(); {ec} export.setExcludeClusters(ec);"
+            )
         if include_clusters is not None:
-            ic = ' '.join(['icx.add("{}");'.format(c) for c in include_clusters])
-            export_optionals += 'def icx = new HashSet<String>(); {} export.setIncludeClusters(icx);'.format(ic)
+            ic = " ".join([f'icx.add("{c}");' for c in include_clusters])
+            export_optionals += (
+                f"def icx = new HashSet<String>(); {ic} export.setIncludeClusters(icx);"
+            )
         if exclude_clusters is not None:
-            ec = ' '.join(['ecx.add("{}");'.format(c) for c in exclude_clusters])
-            export_optionals += 'def ecx = new HashSet<String>(); {} export.setExcludeClusters(ecx);'.format(ec)
+            ec = " ".join([f'ecx.add("{c}");' for c in exclude_clusters])
+            export_optionals += (
+                f"def ecx = new HashSet<String>(); {ec} export.setExcludeClusters(ecx);"
+            )
         if include_info is not None:
-            export_optionals += 'export.setIncludeInfo({});'.format('true' if include_info else 'false')
+            export_optionals += "export.setIncludeInfo({});".format(
+                "true" if include_info else "false"
+            )
         if cluster_definitions is not None:
-            export_optionals += 'export.setIncludeClusterDefinitions({});'.format('true' if cluster_definitions else 'false')
+            export_optionals += "export.setIncludeClusterDefinitions({});".format(
+                "true" if cluster_definitions else "false"
+            )
         if schema is not None:
-            export_optionals += 'export.setIncludeSchema({});'.format('true' if schema else 'false')
+            export_optionals += "export.setIncludeSchema({});".format("true" if schema else "false")
         if security is not None:
-            export_optionals += 'export.setIncludeSecurity({});'.format('true' if security else 'false')
+            export_optionals += "export.setIncludeSecurity({});".format(
+                "true" if security else "false"
+            )
         if records is not None:
-            export_optionals += 'export.setIncludeRecords({});'.format('true' if records else 'false')
+            export_optionals += "export.setIncludeRecords({});".format(
+                "true" if records else "false"
+            )
         if index_defs is not None:
-            export_optionals += 'export.setIncludeIndexDefinitions({});'.format('true' if index_defs else 'false')
+            export_optionals += "export.setIncludeIndexDefinitions({});".format(
+                "true" if index_defs else "false"
+            )
         if manual_indexes is not None:
-            export_optionals += 'export.setIncludeManualIndexes({});'.format('true' if manual_indexes else 'false')
+            export_optionals += "export.setIncludeManualIndexes({});".format(
+                "true" if manual_indexes else "false"
+            )
         if self.server_version >= (1, 7, 6):
             # No mutators for these, an attempt to dissuade usage?
             if compression_level is not None:
-                options_str += ' -compressionLevel={}'.format(compression_level)
+                options_str += f" -compressionLevel={compression_level}"
             if buffer_size is not None:
-                options_str += ' -compressionBuffer={}'.format(buffer_size)
+                options_str += f" -compressionBuffer={buffer_size}"
 
-        def_export = \
-            'def export = new com.orientechnologies.orient.core.db.tool.ODatabaseExport(db, "{}", listener);'
+        def_export = 'def export = new com.orientechnologies.orient.core.db.tool.ODatabaseExport(db, "{}", listener);'
 
-        export_commands = \
-        '''{}
+        export_commands = """{}
         {} {}
         export.exportDatabase();
         export.close();
-        '''.format(def_export.format(save_path),
-                   'export.setOptions("{}");'.format(options_str) if options_str else '',
-                   export_optionals)
+        """.format(
+            def_export.format(save_path),
+            f'export.setOptions("{options_str}");' if options_str else "",
+            export_optionals,
+        )
 
         config = self.config
-        export_groovy = \
-            self._GROOVY_GET_DB.format(config.host, config.port, config.db_name, config.user, config.cred) + \
-            self._GROOVY_TRY.format(self._GROOVY_NULL_LISTENER, export_commands)
+        export_groovy = self._GROOVY_GET_DB.format(
+            config.host, config.port, config.db_name, config.user, config.cred
+        ) + self._GROOVY_TRY.format(self._GROOVY_NULL_LISTENER, export_commands)
 
         self.client.gremlin(export_groovy)
 
@@ -375,22 +417,23 @@ class Graph(object):
     #     """
     #     pass
 
-
     def clear_registry(self):
         """Clear the registry and associated brokers.
 
-           Useful in preparation for reloading mapping classes from the database
+        Useful in preparation for reloading mapping classes from the database
         """
         # Start by removing broker classes from attrs (reverse of init_broker_for_class)
         for k, cls in self.registry.items():
-            broker_name = getattr(cls, 'registry_plural', None)
-            if (broker_name and not getattr(cls, 'no_graph_broker', False) and
-                    hasattr(self, broker_name)):
+            broker_name = getattr(cls, "registry_plural", None)
+            if (
+                broker_name
+                and not getattr(cls, "no_graph_broker", False)
+                and hasattr(self, broker_name)
+            ):
                 delattr(self, broker_name)
 
         self.registry = {}
         self.props_from_db = {}
-
 
     def create_class(self, cls):
         """Add vertex or edge class to database.
@@ -404,28 +447,28 @@ class Graph(object):
         bases = [base for base in cls.__bases__ if Graph.valid_element_base(base)]
         if not bases:
             raise TypeError(
-                'Unexpected base class(es) in Graph.create_class'
-                ' - try the declarative bases')
+                "Unexpected base class(es) in Graph.create_class - try the declarative bases"
+            )
 
         extends = None
         if bases[0] is bases[0].decl_root:
-            extends = ['V', 'E'][bases[0].decl_type]
+            extends = ["V", "E"][bases[0].decl_type]
         else:
-            extends = ','.join([base.registry_name for base in bases])
+            extends = ",".join([base.registry_name for base in bases])
 
-        #if not self.client.command(
+        # if not self.client.command(
         #    'SELECT FROM ( SELECT expand( classes ) FROM metadata:schema ) WHERE name = "{}"'
         #        .format(cls_name)):
         try:
-            self.client.command(
-                'CREATE CLASS {0} EXTENDS {1}'.format(cls_name, extends))
+            self.client.command(f"CREATE CLASS {cls_name} EXTENDS {extends}")
         except pyorient.PyOrientSchemaException:
             # Class already exists
             pass
 
-        props = sorted([(k,v) for k,v in cls.__dict__.items()
-                        if isinstance(v, Property)]
-                       , key=lambda p:p[1].instance_idx)
+        props = sorted(
+            [(k, v) for k, v in cls.__dict__.items() if isinstance(v, Property)],
+            key=lambda p: p[1].instance_idx,
+        )
         for prop_name, prop_value in props:
             value_name = prop_value.name
             if value_name:
@@ -435,12 +478,12 @@ class Graph(object):
 
             # Special case in_ and out_ properties for edges
             if cls.decl_type == DeclarativeType.Edge:
-                if prop_name == 'in_':
-                    prop_name = 'in'
-                elif prop_name == 'out_':
-                    prop_name = 'out'
+                if prop_name == "in_":
+                    prop_name = "in"
+                elif prop_name == "out_":
+                    prop_name = "out"
 
-            class_prop = '{0}.{1}'.format(cls_name, prop_name)
+            class_prop = f"{cls_name}.{prop_name}"
 
             linked_to = None
             if isinstance(prop_value, LinkedClassProperty) and prop_value.linked_to is not None:
@@ -448,55 +491,53 @@ class Graph(object):
 
                 # For now, in case type_linked_to is a Property,
                 # need to bypass __getattr__()
-                if type_linked_to.__dict__.get('registry_name', None):
+                if type_linked_to.__dict__.get("registry_name", None):
                     linked_to = type_linked_to.registry_name
                 else:
-                    link_bases = type_linked_to.__dict__.get('__bases__', None)
-                    if link_bases and \
-                            isinstance(prop_value, LinkedProperty) and \
-                            link_bases[0] is Property:
+                    link_bases = type_linked_to.__dict__.get("__bases__", None)
+                    if (
+                        link_bases
+                        and isinstance(prop_value, LinkedProperty)
+                        and link_bases[0] is Property
+                    ):
                         linked_to = type_linked_to.__name__
 
             try:
                 self.client.command(
-                    'CREATE PROPERTY {0} {1} {2}'
-                        .format(class_prop
-                                , type(prop_value).__name__
-                                , linked_to or ''))
+                    "CREATE PROPERTY {0} {1} {2}".format(
+                        class_prop, type(prop_value).__name__, linked_to or ""
+                    )
+                )
             except pyorient.PyOrientCommandException:
                 # Property already exists
                 pass
 
             if prop_value.default is not None:
-                if self.server_version >= (2,1,0):
+                if self.server_version >= (2, 1, 0):
                     self.client.command(
-                        'ALTER PROPERTY {0} DEFAULT {1}'
-                            .format(class_prop,
-                                    PropertyEncoder.encode_value(prop_value.default)))
+                        f"ALTER PROPERTY {class_prop} DEFAULT {PropertyEncoder.encode_value(prop_value.default)}"
+                    )
 
             self.client.command(
-                    'ALTER PROPERTY {0} NOTNULL {1}'
-                        .format(class_prop
-                                , str(not prop_value.nullable).lower()))
+                f"ALTER PROPERTY {class_prop} NOTNULL {str(not prop_value.nullable).lower()}"
+            )
 
             self.client.command(
-                    'ALTER PROPERTY {} MANDATORY {}'
-                        .format(class_prop
-                                , str(prop_value.mandatory).lower()))
+                f"ALTER PROPERTY {class_prop} MANDATORY {str(prop_value.mandatory).lower()}"
+            )
 
             self.client.command(
-                    'ALTER PROPERTY {} READONLY {}'
-                        .format(class_prop
-                                , str(prop_value.readonly).lower()))
+                f"ALTER PROPERTY {class_prop} READONLY {str(prop_value.readonly).lower()}"
+            )
 
             # TODO Add support for composite indexes
             if prop_value.indexed:
                 try:
                     self.client.command(
-                        'CREATE INDEX {0} {1}'
-                            .format(class_prop
-                                    , 'UNIQUE' if prop_value.unique
-                                      else 'NOTUNIQUE'))
+                        "CREATE INDEX {0} {1}".format(
+                            class_prop, "UNIQUE" if prop_value.unique else "NOTUNIQUE"
+                        )
+                    )
                 except pyorient.PyOrientIndexException:
                     # Index already exists
                     pass
@@ -518,11 +559,9 @@ class Graph(object):
         *will* still throw if subclassed.
         """
         if ignore_instances:
-            self.client.command(
-                'DROP CLASS {} UNSAFE'.format(cls.registry_name))
+            self.client.command(f"DROP CLASS {cls.registry_name} UNSAFE")
         else:
-            self.client.command(
-                'DROP CLASS {}'.format(cls.registry_name))
+            self.client.command(f"DROP CLASS {cls.registry_name}")
 
     def create_all(self, registry):
         """Create classes in database for all classes in registry.
@@ -542,62 +581,61 @@ class Graph(object):
             self.drop_class(cls, ignore_instances=True)
 
     def create_vertex(self, vertex_cls, **kwargs):
-        result = self.client.command(
-            to_unicode(self.create_vertex_command(vertex_cls, **kwargs)))[0]
+        result = self.client.command(to_unicode(self.create_vertex_command(vertex_cls, **kwargs)))[
+            0
+        ]
 
         props = result.oRecordData
-        return vertex_cls.from_graph(self, result._rid,
-                                     self.props_from_db[vertex_cls](props))
+        return vertex_cls.from_graph(self, result._rid, self.props_from_db[vertex_cls](props))
 
     def create_vertex_command(self, vertex_cls, **kwargs):
         class_name = vertex_cls.registry_name
 
         if kwargs:
             db_props = Graph.props_to_db(vertex_cls, kwargs, self.strict)
-            set_clause = u' SET {}'.format(
-                u','.join(u'{}={}'.format(
-                    PropertyEncoder.encode_name(k), PropertyEncoder.encode_value(v))
-                    for k, v in db_props.items()))
+            set_clause = " SET {}".format(
+                ",".join(
+                    f"{PropertyEncoder.encode_name(k)}={PropertyEncoder.encode_value(v)}"
+                    for k, v in db_props.items()
+                )
+            )
         else:
-            set_clause = u''
+            set_clause = ""
 
-        return VertexCommand(
-            u'CREATE VERTEX {}{}'.format(class_name, set_clause))
+        return VertexCommand(f"CREATE VERTEX {class_name}{set_clause}")
 
-    def delete_vertex(self, vertex, where = None, limit=None, batch=None):
+    def delete_vertex(self, vertex, where=None, limit=None, batch=None):
         # TODO FIXME Parse delete result
-        result = self.client.command(to_unicode(self.delete_vertex_command(vertex, where, limit, batch)))
+        result = self.client.command(
+            to_unicode(self.delete_vertex_command(vertex, where, limit, batch))
+        )
 
     def delete_vertex_command(self, vertex, where=None, limit=None, batch=None):
-        vertex_clause = getattr(vertex, 'registry_name', None) or vertex
+        vertex_clause = getattr(vertex, "registry_name", None) or vertex
 
-        delete_clause = ''
+        delete_clause = ""
         if where is not None:
-            where_clause = ''
+            where_clause = ""
             if isinstance(where, dict):
-                where_clause = u' and '.join(u'{0}={1}'
-                    .format(PropertyEncoder.encode_name(k)
-                            , PropertyEncoder.encode_value(v))
-                    for k,v in where.items())
+                where_clause = " and ".join(
+                    f"{PropertyEncoder.encode_name(k)}={PropertyEncoder.encode_value(v)}"
+                    for k, v in where.items()
+                )
             else:
                 where_clause = Query.filter_string(where)
 
-            delete_clause += ' WHERE {}'.format(where_clause)
+            delete_clause += f" WHERE {where_clause}"
         if limit is not None:
-            delete_clause += ' LIMIT {}'.format(limit)
+            delete_clause += f" LIMIT {limit}"
         if batch is not None:
-            delete_clause += ' BATCH {}'.format(batch)
+            delete_clause += f" BATCH {batch}"
 
-        return VertexCommand(
-            u'DELETE VERTEX {}{}'.format(
-                vertex_clause, delete_clause))
+        return VertexCommand(f"DELETE VERTEX {vertex_clause}{delete_clause}")
 
     def create_edge(self, edge_cls, from_vertex, to_vertex, **kwargs):
         result = self.client.command(
-            to_unicode(self.create_edge_command(edge_cls
-                                     , from_vertex
-                                     , to_vertex
-                                     , **kwargs)))[0]
+            to_unicode(self.create_edge_command(edge_cls, from_vertex, to_vertex, **kwargs))
+        )[0]
 
         return self.edge_from_record(result, edge_cls)
 
@@ -606,34 +644,38 @@ class Graph(object):
 
         if kwargs:
             db_props = Graph.props_to_db(edge_cls, kwargs, self.strict)
-            set_clause = u' SET {}'.format(
-                u','.join(u'{}={}'.format(
-                    PropertyEncoder.encode_name(k), PropertyEncoder.encode_value(v))
-                    for k, v in db_props.items()))
+            set_clause = " SET {}".format(
+                ",".join(
+                    f"{PropertyEncoder.encode_name(k)}={PropertyEncoder.encode_value(v)}"
+                    for k, v in db_props.items()
+                )
+            )
         else:
-            set_clause = ''
+            set_clause = ""
 
         return CreateEdgeCommand(
-            u'CREATE EDGE {} FROM {} TO {}{}'.format(
-                class_name, from_vertex._id, to_vertex._id, set_clause))
+            f"CREATE EDGE {class_name} FROM {from_vertex._id} TO {to_vertex._id}{set_clause}"
+        )
 
-    def create_function(self, name, code, parameters=None, idempotent=False, language='javascript'):
-        parameter_str = ' PARAMETERS [' + ','.join(parameters) + ']' if parameters else ''
+    def create_function(self, name, code, parameters=None, idempotent=False, language="javascript"):
+        parameter_str = " PARAMETERS [" + ",".join(parameters) + "]" if parameters else ""
 
         self.client.command(
-            u'CREATE FUNCTION {} \'{}\' {} IDEMPOTENT {} LANGUAGE {}'.format(
-                name, code, parameter_str, 'true' if idempotent else 'false', language))
+            "CREATE FUNCTION {} '{}' {} IDEMPOTENT {} LANGUAGE {}".format(
+                name, code, parameter_str, "true" if idempotent else "false", language
+            )
+        )
 
     def get_vertex(self, vertex_id):
-        record = self.client.command('SELECT FROM {}'.format(vertex_id))
+        record = self.client.command(f"SELECT FROM {vertex_id}")
         return self.vertex_from_record(record[0]) if record else None
 
     def get_edge(self, edge_id):
-        record = self.client.command('SELECT FROM {}'.format(edge_id))
+        record = self.client.command(f"SELECT FROM {edge_id}")
         return self.edge_from_record(record[0]) if record else None
 
     def get_element(self, elem_id):
-        record = self.client.command('SELECT FROM {}'.format(elem_id))
+        record = self.client.command(f"SELECT FROM {elem_id}")
         return self.element_from_record(record[0]) if record else None
 
     def save_element(self, element_class, props, elem_id):
@@ -642,20 +684,21 @@ class Graph(object):
             name = element_class
             element_class = self.registry.get(element_class)
             if not element_class:
-                raise KeyError(
-                    'Class \'{}\' not registered with graph.'.format(name))
+                raise KeyError(f"Class '{name}' not registered with graph.")
 
         if props:
             db_props = Graph.props_to_db(element_class, props, self.strict)
-            set_clause = u' SET {}'.format(
-                u','.join(u'{}={}'.format(
-                    PropertyEncoder.encode_name(k), PropertyEncoder.encode_value(v))
-                    for k, v in db_props.items()))
+            set_clause = " SET {}".format(
+                ",".join(
+                    f"{PropertyEncoder.encode_name(k)}={PropertyEncoder.encode_value(v)}"
+                    for k, v in db_props.items()
+                )
+            )
         else:
-            set_clause = ''
+            set_clause = ""
 
-        result = self.client.command(u'UPDATE {}{}'.format(elem_id, set_clause))
-        return result and result[0] == b'1'
+        result = self.client.command(f"UPDATE {elem_id}{set_clause}")
+        return result and result[0] == b"1"
 
     def query(self, first_entity, *entities):
         return Query(self, (first_entity,) + entities)
@@ -678,11 +721,14 @@ class Graph(object):
         :param from_: Vertex id, class, or class name
         :param edge_classes: Filter by these edges
         """
-        records = self.client.query('SELECT EXPAND( outE({0}) ) FROM {1}'
-            .format(','.join(Graph.coerce_class_names_to_quoted(edge_classes))
-                    , self.coerce_class_names(from_)), -1)
-        return [self.edge_from_record(r) for r in records] \
-            if records else []
+        records = self.client.query(
+            "SELECT EXPAND( outE({0}) ) FROM {1}".format(
+                ",".join(Graph.coerce_class_names_to_quoted(edge_classes)),
+                self.coerce_class_names(from_),
+            ),
+            -1,
+        )
+        return [self.edge_from_record(r) for r in records] if records else []
 
     def inE(self, to, *edge_classes):
         """Get edges incoming to vertex or class.
@@ -690,11 +736,14 @@ class Graph(object):
         :param to: Vertex id, class, or class name
         :param edge_classes: Filter by these edges
         """
-        records = self.client.query('SELECT EXPAND( inE({0}) ) FROM {1}'
-            .format(','.join(Graph.coerce_class_names_to_quoted(edge_classes))
-                    , self.coerce_class_names(to)), -1)
-        return [self.edge_from_record(r) for r in records] \
-            if records else []
+        records = self.client.query(
+            "SELECT EXPAND( inE({0}) ) FROM {1}".format(
+                ",".join(Graph.coerce_class_names_to_quoted(edge_classes)),
+                self.coerce_class_names(to),
+            ),
+            -1,
+        )
+        return [self.edge_from_record(r) for r in records] if records else []
 
     def bothE(self, from_to, *edge_classes):
         """Get outgoing/incoming edges from/to vertex or class.
@@ -702,11 +751,14 @@ class Graph(object):
         :param from_to: Vertex id, class, or class name
         :param edge_classes: Filter by these edges
         """
-        records = self.client.query('SELECT EXPAND( bothE({0}) ) FROM {1}'
-            .format(','.join(Graph.coerce_class_names_to_quoted(edge_classes))
-                    , self.coerce_class_names(from_to)), -1)
-        return [self.edge_from_record(r) for r in records] \
-            if records else []
+        records = self.client.query(
+            "SELECT EXPAND( bothE({0}) ) FROM {1}".format(
+                ",".join(Graph.coerce_class_names_to_quoted(edge_classes)),
+                self.coerce_class_names(from_to),
+            ),
+            -1,
+        )
+        return [self.edge_from_record(r) for r in records] if records else []
 
     def out(self, from_, *edge_classes):
         """Get adjacent outgoing vertexes from vertex or class.
@@ -714,11 +766,14 @@ class Graph(object):
         :param from_: Vertex id, class, or class name
         :param edge_classes: Filter by these edges
         """
-        records = self.client.query('SELECT EXPAND( out({0}) ) FROM {1}'
-            .format(','.join(Graph.coerce_class_names_to_quoted(edge_classes))
-                    , self.coerce_class_names(from_)), -1)
-        return [self.vertex_from_record(v) for v in records] \
-            if records else []
+        records = self.client.query(
+            "SELECT EXPAND( out({0}) ) FROM {1}".format(
+                ",".join(Graph.coerce_class_names_to_quoted(edge_classes)),
+                self.coerce_class_names(from_),
+            ),
+            -1,
+        )
+        return [self.vertex_from_record(v) for v in records] if records else []
 
     def in_(self, to, *edge_classes):
         """Get adjacent incoming vertexes to vertex or class.
@@ -726,11 +781,14 @@ class Graph(object):
         :param to: Vertex id, class, or class name
         :param edge_classes: Filter by these edges
         """
-        records = self.client.query('SELECT EXPAND( in({0}) ) FROM {1}'
-            .format(','.join(Graph.coerce_class_names_to_quoted(edge_classes))
-                    , self.coerce_class_names(to)), -1)
-        return [self.vertex_from_record(v) for v in records] \
-            if records else []
+        records = self.client.query(
+            "SELECT EXPAND( in({0}) ) FROM {1}".format(
+                ",".join(Graph.coerce_class_names_to_quoted(edge_classes)),
+                self.coerce_class_names(to),
+            ),
+            -1,
+        )
+        return [self.vertex_from_record(v) for v in records] if records else []
 
     def both(self, from_to, *edge_classes):
         """Get adjacent vertexes to vertex or class.
@@ -738,48 +796,55 @@ class Graph(object):
         :param from_to: Vertex id, class, or class name
         :param edge_classes: Filter by these edges
         """
-        records = self.client.query('SELECT EXPAND( both({0}) )FROM {1}'
-            .format(','.join(Graph.coerce_class_names_to_quoted(edge_classes))
-                    , self.coerce_class_names(from_to)), -1)
-        return [self.vertex_from_record(v) for v in records] \
-            if records else []
+        records = self.client.query(
+            "SELECT EXPAND( both({0}) )FROM {1}".format(
+                ",".join(Graph.coerce_class_names_to_quoted(edge_classes)),
+                self.coerce_class_names(from_to),
+            ),
+            -1,
+        )
+        return [self.vertex_from_record(v) for v in records] if records else []
 
     # The following mostly intended for internal use
 
-    def vertex_from_record(self, record, vertex_cls = None):
+    def vertex_from_record(self, record, vertex_cls=None):
         if not vertex_cls:
             vertex_cls = self.registry.get(record._class)
 
         props = record.oRecordData
-        return vertex_cls.from_graph(self
-             , record._rid
-             , self.props_from_db[vertex_cls](props)) if vertex_cls \
+        return (
+            vertex_cls.from_graph(self, record._rid, self.props_from_db[vertex_cls](props))
+            if vertex_cls
             else Vertex.from_graph(self, record._rid, props)
+        )
 
     def vertexes_from_records(self, records):
         return [self.vertex_from_record(record) for record in records]
 
-    def edge_from_record(self, record, edge_cls = None):
+    def edge_from_record(self, record, edge_cls=None):
         props = record.oRecordData
 
         in_hash = None
-        in_prop = props['in']
+        in_prop = props["in"]
         # Currently it is possible to override 'in' and 'out' with custom
         # properties, which breaks inV()/outV()
         if type(in_prop) is pyorient.OrientRecordLink:
             in_hash = in_prop.get_hash()
 
         out_hash = None
-        out_prop = props['out']
+        out_prop = props["out"]
         if type(out_prop) is pyorient.OrientRecordLink:
             out_hash = out_prop.get_hash()
 
         if not edge_cls:
             edge_cls = self.registry.get(record._class)
-        return edge_cls.from_graph(self, record._rid
-           , in_hash, out_hash
-           , self.props_from_db[edge_cls](props)) if edge_cls \
+        return (
+            edge_cls.from_graph(
+                self, record._rid, in_hash, out_hash, self.props_from_db[edge_cls](props)
+            )
+            if edge_cls
             else Edge.from_graph(self, record._rid, in_hash, out_hash, props)
+        )
 
     def edges_from_records(self, records):
         return [self.edge_from_record(record) for record in records]
@@ -790,9 +855,9 @@ class Graph(object):
 
         record_data = record.oRecordData
         try:
-            if isinstance(record_data['in'], pyorient.OrientRecordLink) and \
-                    isinstance(record_data['out'],
-                               pyorient.OrientRecordLink):
+            if isinstance(record_data["in"], pyorient.OrientRecordLink) and isinstance(
+                record_data["out"], pyorient.OrientRecordLink
+            ):
                 return self.edge_from_record(record)
             else:
                 return self.vertex_from_record(record)
@@ -809,46 +874,45 @@ class Graph(object):
         return [self.element_from_link(link) for link in links]
 
     PROPERTY_TYPES = {
-        0:Boolean
-        , 1:Integer
-        , 2:Short
-        , 3:Long
-        , 4:Float
-        , 5:Double
-        , 6:DateTime
-        , 7:String
-        , 8:Binary
-        , 9:Embedded
-        , 10:EmbeddedList
-        , 11:EmbeddedSet
-        , 12:EmbeddedMap
-        , 13:Link
-        , 14:LinkList
-        , 15:LinkSet
-        , 16:LinkMap
-        , 17:Byte
-        , 19:Date
-        , 21:Decimal
+        0: Boolean,
+        1: Integer,
+        2: Short,
+        3: Long,
+        4: Float,
+        5: Double,
+        6: DateTime,
+        7: String,
+        8: Binary,
+        9: Embedded,
+        10: EmbeddedList,
+        11: EmbeddedSet,
+        12: EmbeddedMap,
+        13: Link,
+        14: LinkList,
+        15: LinkSet,
+        16: LinkMap,
+        17: Byte,
+        19: Date,
+        21: Decimal,
     }
 
     @classmethod
     def property_from_schema(cls, prop_def, linked_class=None):
-        prop_type = cls.PROPERTY_TYPES.get(prop_def['type'], Property)
+        prop_type = cls.PROPERTY_TYPES.get(prop_def["type"], Property)
 
         property_params = {
-            'nullable': not prop_def['notNull'],
-            'default': prop_def.get('defaultValue', None),
-            'indexed': False, # FIXME
-            'unique': False, # FIXME
-            'mandatory': prop_def['mandatory'],
-            'readonly': prop_def['readonly']
+            "nullable": not prop_def["notNull"],
+            "default": prop_def.get("defaultValue", None),
+            "indexed": False,  # FIXME
+            "unique": False,  # FIXME
+            "mandatory": prop_def["mandatory"],
+            "readonly": prop_def["readonly"],
         }
 
         if linked_class:
-            property_params['linked_to'] = linked_class
+            property_params["linked_to"] = linked_class
 
         return prop_type(**property_params)
-
 
     @staticmethod
     def valid_element_base(cls):
@@ -859,19 +923,18 @@ class Graph(object):
 
     @staticmethod
     def guard_reserved_words(word, cls):
-        reserved_words = [[],['in', 'out']][cls.decl_type]
+        reserved_words = [[], ["in", "out"]][cls.decl_type]
         if word in reserved_words:
             # Should the class also be dropped from the database?
             raise ReservedWordError(
-                "'{0}' as a property name will render"
-                " class '{1}' unusable.".format(word,
-                                                cls.registry_name))
+                f"'{word}' as a property name will render class '{cls.registry_name}' unusable."
+            )
 
     @staticmethod
     def create_props_mapping(db_to_element):
         return lambda db_props: {
-            db_to_element[k]:v for k,v in db_props.items()
-                if k in db_to_element }
+            db_to_element[k]: v for k, v in db_props.items() if k in db_to_element
+        }
 
     @staticmethod
     def props_to_db(element_class, props, strict):
@@ -885,14 +948,13 @@ class Graph(object):
                 prop = getattr(element_class, k)
                 db_props[prop.name or k] = v
             elif strict:
-                raise AttributeError('Class {} has no property {}'.format(
-                    element_class, k))
+                raise AttributeError(f"Class {element_class} has no property {k}")
             # if we are not in the strict mode, swallow missing properties
         return db_props
 
     @staticmethod
     def compute_all_properties(cls):
-        """Compute all properties (including the inherited ones) for the class """
+        """Compute all properties (including the inherited ones) for the class"""
         all_properties = {}
 
         props = []
@@ -902,7 +964,7 @@ class Graph(object):
             if isinstance(p, Property):
                 props.append((m, p))
 
-        props = sorted(props, key=lambda p:p[1].instance_idx)
+        props = sorted(props, key=lambda p: p[1].instance_idx)
         for prop_name, prop_value in props:
             value_name = prop_value.name
             if value_name:
@@ -921,9 +983,11 @@ class Graph(object):
         :param classes: String/class object or list of strings/class objects
         :returns: List if input is iterable, string otherwise
         """
-        return [getattr(val, 'registry_name', val) for val in classes] \
-            if hasattr(classes, '__iter__') and not isinstance(classes, str) \
-            else getattr(classes, 'registry_name', classes)
+        return (
+            [getattr(val, "registry_name", val) for val in classes]
+            if hasattr(classes, "__iter__") and not isinstance(classes, str)
+            else getattr(classes, "registry_name", classes)
+        )
 
     @staticmethod
     def coerce_class_names_to_quoted(classes):
@@ -937,24 +1001,26 @@ class Graph(object):
             broker.init(self, cls)
         else:
             broker = cls.Broker(self, cls)
-            setattr(cls, 'objects', broker)
+            setattr(cls, "objects", broker)
 
         # Graph will only be assigned the broker for this element class if a
         # 'registry_plural' is set.
         #
         # Otherwise, only the class itself will get a Broker.
-        broker_name = getattr(cls, 'registry_plural', None)
-        if broker_name and not getattr(cls, 'no_graph_broker', False):
+        broker_name = getattr(cls, "registry_plural", None)
+        if broker_name and not getattr(cls, "no_graph_broker", False):
             if hasattr(self, broker_name):
                 raise RuntimeError(
-                    'Attempt to use a broker name reserved by Graph. '
-                    'Could use a different name, or set the \'no_graph_broker\''
-                    ' attribute to True for this element class.')
+                    "Attempt to use a broker name reserved by Graph. "
+                    "Could use a different name, or set the 'no_graph_broker'"
+                    " attribute to True for this element class."
+                )
             setattr(self, broker_name, broker)
 
     @staticmethod
     def toposort_classes(classes):
         """Sort class metadatas so that a superclass is always before the subclass"""
+
         def get_class_topolist(class_name, name_to_class, processed_classes, current_trace):
             """Return a topologically sorted list of this class's dependencies and class itself
 
@@ -971,24 +1037,26 @@ class Graph(object):
 
             if class_name in current_trace:
                 raise AssertionError(
-                    'Encountered self-reference in dependency chain of {}'.format(class_name))
+                    f"Encountered self-reference in dependency chain of {class_name}"
+                )
 
             cls = name_to_class[class_name]
             # Collect the dependency classes
             # These are bases and classes from linked properties
             dependencies = Graph.list_superclasses(cls)
             # Recursively process linked edges
-            properties = cls['properties'] if 'properties' in cls else []
+            properties = cls.get("properties", [])
             for prop in properties:
-                if 'linkedClass' in prop:
-                    dependencies.append(prop['linkedClass'])
+                if "linkedClass" in prop:
+                    dependencies.append(prop["linkedClass"])
 
             class_list = []
             # Recursively process superclasses
             current_trace.add(class_name)
             for dependency in dependencies:
-                class_list.extend(get_class_topolist(
-                    dependency, name_to_class, processed_classes, current_trace))
+                class_list.extend(
+                    get_class_topolist(dependency, name_to_class, processed_classes, current_trace)
+                )
             current_trace.remove(class_name)
             # Do the bookkeeping
             class_list.append(name_to_class[class_name])
@@ -997,22 +1065,22 @@ class Graph(object):
             return class_list
 
         # Map names to classes
-        class_map = {c['name']: c for c in classes}
+        class_map = {c["name"]: c for c in classes}
         seen_classes = set()
 
         toposorted = []
-        for name in class_map.keys():
+        for name in class_map:
             toposorted.extend(get_class_topolist(name, class_map, seen_classes, set([])))
         return toposorted
 
     @staticmethod
     def list_superclasses(class_def):
-        superclasses = class_def.get('superClasses', [])
+        superclasses = class_def.get("superClasses", [])
         if superclasses:
             # Make sure to duplicate the list
             return list(superclasses)
 
-        sup = class_def.get('superClass', None)
+        sup = class_def.get("superClass", None)
         if sup:
             return [sup]
         else:
