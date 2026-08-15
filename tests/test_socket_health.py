@@ -9,9 +9,8 @@ These are unit tests using unittest.mock -- no live OrientDB required.
 """
 
 import socket
-import struct
 import unittest
-from unittest.mock import patch, MagicMock, PropertyMock
+from unittest.mock import patch, MagicMock
 
 from pyorient.orient import OrientSocket
 from pyorient.exceptions import PyOrientConnectionException
@@ -31,6 +30,33 @@ def _make_connected_socket(host="localhost", port=2424):
     orient_sock.connected = True
     orient_sock.protocol = 36
     return orient_sock
+
+
+def _patch_reconnect(orient_sock, new_fd=7):
+    """Return context manager that patches both _reset_socket and connect
+    to simulate a clean reconnection without creating real sockets."""
+    reset_patch = patch.object(orient_sock, "_reset_socket")
+    connect_patch = patch.object(orient_sock, "connect")
+
+    class _Ctx:
+        def __enter__(self):
+            self.mock_reset = reset_patch.__enter__()
+            self.mock_connect = connect_patch.__enter__()
+
+            def fake_connect():
+                new_sock = MagicMock()
+                new_sock.fileno.return_value = new_fd
+                orient_sock._socket = new_sock
+                orient_sock.connected = True
+
+            self.mock_connect.side_effect = fake_connect
+            return self
+
+        def __exit__(self, *args):
+            connect_patch.__exit__(*args)
+            reset_patch.__exit__(*args)
+
+    return _Ctx()
 
 
 class TestReadSetsConnectedFalse(unittest.TestCase):
@@ -57,8 +83,7 @@ class TestReadSetsConnectedFalse(unittest.TestCase):
 
         self.assertFalse(
             orient_sock.connected,
-            "connected flag must be False after read() closes socket "
-            "due to zero bytes received",
+            "connected flag must be False after read() closes socket due to zero bytes received",
         )
 
     def test_read_socket_in_error_sets_connected_false(self):
@@ -76,8 +101,7 @@ class TestReadSetsConnectedFalse(unittest.TestCase):
 
         self.assertFalse(
             orient_sock.connected,
-            "connected flag must be False after read() closes socket "
-            "due to socket error",
+            "connected flag must be False after read() closes socket due to socket error",
         )
 
 
@@ -97,12 +121,11 @@ class TestGetConnectionDeadFD(unittest.TestCase):
         # Simulate OS-level socket closure: fileno returns -1
         mock_sock.fileno.return_value = -1
 
-        # get_connection should detect the dead FD and either reconnect
-        # or raise -- it must NOT silently return the dead socket.
-        result = orient_sock.get_connection()
-        self.assertNotEqual(
-            result.fileno(), -1, "get_connection() returned a socket with FD == -1"
-        )
+        # get_connection should detect the dead FD and reconnect.
+        with _patch_reconnect(orient_sock, new_fd=6):
+            result = orient_sock.get_connection()
+
+        self.assertNotEqual(result.fileno(), -1, "get_connection() returned a socket with FD == -1")
 
     def test_get_connection_reconnects_on_dead_fd(self):
         """When FD is -1 and host/port are available, get_connection()
@@ -113,23 +136,11 @@ class TestGetConnectionDeadFD(unittest.TestCase):
         # Simulate dead FD
         old_mock.fileno.return_value = -1
 
-        # Patch connect() to simulate a successful reconnection
-        with patch.object(orient_sock, "connect") as mock_connect:
-
-            def fake_connect():
-                new_sock = MagicMock()
-                new_sock.fileno.return_value = 7
-                orient_sock._socket = new_sock
-                orient_sock.connected = True
-
-            mock_connect.side_effect = fake_connect
-
+        with _patch_reconnect(orient_sock, new_fd=7) as ctx:
             result = orient_sock.get_connection()
 
-        mock_connect.assert_called_once()
-        self.assertNotEqual(
-            result.fileno(), -1, "After reconnect, socket FD should be valid"
-        )
+        ctx.mock_connect.assert_called_once()
+        self.assertNotEqual(result.fileno(), -1, "After reconnect, socket FD should be valid")
         self.assertIsNot(
             result,
             old_mock,
@@ -165,16 +176,7 @@ class TestGetConnectionStaleFlagIntegration(unittest.TestCase):
         mock_sock.fileno.return_value = -1
 
         # Step 3: next call to get_connection() should detect the problem
-        with patch.object(orient_sock, "connect") as mock_connect:
-
-            def fake_connect():
-                new_sock = MagicMock()
-                new_sock.fileno.return_value = 8
-                orient_sock._socket = new_sock
-                orient_sock.connected = True
-
-            mock_connect.side_effect = fake_connect
-
+        with _patch_reconnect(orient_sock, new_fd=8):
             result = orient_sock.get_connection()
 
         self.assertNotEqual(

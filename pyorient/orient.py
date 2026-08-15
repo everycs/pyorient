@@ -85,9 +85,28 @@ class OrientSocket:
 
     def get_connection(self):
         if not self.connected:
+            self._reset_socket()
+            self.connect()
+        elif self._socket.fileno() == -1:
+            dlog("Dead socket detected (FD == -1), reconnecting...")
+            self.connected = False
+            self._reset_socket()
             self.connect()
 
         return self._socket
+
+    def _reset_socket(self):
+        """Replace the internal socket with a fresh one.
+
+        Called before reconnect to ensure we do not attempt to reuse
+        a closed socket object (which would raise
+        ``OSError: [Errno 22] Invalid argument`` on connect).
+        """
+        try:
+            self._socket.close()
+        except OSError:
+            pass
+        self._socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 
     def connect(self):
         """Connects to the inner socket
@@ -181,6 +200,7 @@ class OrientSocket:
                 while _len_to_read:
                     n_bytes = self._socket.recv_into(view, _len_to_read)
                     if not n_bytes:
+                        self.connected = False
                         self._socket.close()
                         # TODO Implement re-connection to another listener
 
@@ -191,6 +211,7 @@ class OrientSocket:
                 return bytes(buf)
 
             if len(in_error) > 0:
+                self.connected = False
                 self._socket.close()
                 raise PyOrientConnectionException("Socket error", [])
 
